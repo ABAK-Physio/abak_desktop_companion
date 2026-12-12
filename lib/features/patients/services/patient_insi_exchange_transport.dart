@@ -4,8 +4,10 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'patient_insi_exchange.dart';
+import 'patient_insi_cr01_injection.dart';
 
-/// One HTTP attempt, with evidence captured before business interpretation.
+/// One HTTP attempt or pinned CNDA response injection, with evidence retained
+/// before business interpretation. Injected responses never reach the client.
 /// The caller owns the client and closes it after this operation completes.
 class PatientInsiExchangeTransport {
   const PatientInsiExchangeTransport({
@@ -20,6 +22,8 @@ class PatientInsiExchangeTransport {
     required http.Request message,
     required T Function(InsiExchange) interpret,
     required Future<void> Function(InsiExchange) retainExchange,
+    PatientInsiCr01Injection? injection,
+    String? requestVariant,
   }) async {
     final requestXml = message.body;
     message.followRedirects = false;
@@ -28,7 +32,12 @@ class PatientInsiExchangeTransport {
     int? statusCode;
     String? failure;
     try {
-      final stream = await client.send(message).timeout(timeout);
+      final stream = injection == null
+          ? await client.send(message).timeout(timeout)
+          : http.StreamedResponse(
+              Stream<List<int>>.value(utf8.encode(injection.xml)), 200,
+              request: message,
+            );
       // Assign metadata here, outside any asynchronous decoding callback.
       statusCode = stream.statusCode;
       final remaining = timeout - watch.elapsed;
@@ -53,6 +62,9 @@ class PatientInsiExchangeTransport {
       return interpret(InsiExchange(
         id: id, requestXml: requestXml, responseXml: responseXml,
         httpStatus: statusCode, recordedAt: DateTime.now().toUtc(),
+        simulationSourceHash: injection == null
+            ? null : PatientInsiCr01Injection.fileHash,
+        requestVariant: requestVariant,
       ));
     } catch (e) {
       // Never archive arbitrary exception strings: they can contain credentials.
@@ -66,6 +78,9 @@ class PatientInsiExchangeTransport {
         await retainExchange(InsiExchange(
           id: id, requestXml: requestXml, responseXml: responseXml,
           httpStatus: statusCode, failure: failure, recordedAt: DateTime.now().toUtc(),
+          simulationSourceHash: injection == null
+              ? null : PatientInsiCr01Injection.fileHash,
+          requestVariant: requestVariant,
         ));
       } catch (_) {
         throw StateError(

@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'patient_insi_exchange.dart';
 import 'patient_insi_exchange_transport.dart';
 import 'patient_insi_given_names_search.dart';
+import 'patient_insi_traits_cr01.dart';
+import 'patient_insi_vitale_name_search.dart';
+import 'patient_insi_cr01_injection.dart';
 import 'patient_fr_insi_ws_ins2_request_builder.dart';
 import 'patient_fr_insi_ws_ins3_request_builder.dart';
 import 'patient_fr_insi_verification_response_parser.dart';
@@ -32,6 +35,18 @@ import 'patient_fr_insi_ws_ins2_envelope_builder.dart';
 /// INSi qualification server, WS_INS1/2/3, CPx level-2 assertion.
 /// Constructing this service never reads a card or opens a connection.
 class PatientInsiRetrievalService {
+  PatientInsiRetrievalService({
+    Future<List<VitaleIdentity>> Function()? readVitale,
+    DateTime Function()? clock,
+  }) : _readVitale = readVitale ?? _readCurrentVitale,
+       _clock = clock ?? DateTime.now;
+
+  final Future<List<VitaleIdentity>> Function() _readVitale;
+  final DateTime Function() _clock;
+
+  static Future<List<VitaleIdentity>> _readCurrentVitale() =>
+      VitaleIdentityService().readVitaleIdentities();
+
   static const endpoint = 'https://qualiflps.services-ps.ameli.fr/lps';
   static const action =
       'urn:ServiceIdentiteCertifiee:1.0.0:rechercherInsAvecCarteVitale';
@@ -167,13 +182,50 @@ class PatientInsiRetrievalService {
     }
   }
 
+  /// Read and compare the Vitale before asking the user to insert the CPS.
+  /// No PIN, CPS signature or network operation is involved in this step.
+  Future<InsiVitalePreparation> prepareVitale(VitaleIdentity card) async {
+    checkCard(card);
+    final lease = await CpsOperationLease.acquireAvailable();
+    try {
+      final readAt = _clock().toUtc();
+      final List<VitaleIdentity> current;
+      try {
+        current = await _readVitale();
+      } catch (_) {
+        throw StateError(
+          'Impossible de contrôler la carte Vitale présente dans le lecteur. '
+          'Insérez la carte Vitale et recommencez. Aucune requête INSi envoyée.',
+        );
+      }
+      checkCurrentCard(card, current);
+      final preparation = InsiVitalePreparation._(card, readAt);
+      preparation.ensureFresh(_clock());
+      return preparation;
+    } finally {
+      lease.release();
+    }
+  }
+
   Future<InsiRetrievalResponse> retrieve({
-    required VitaleIdentity card,
+    required InsiVitalePreparation preparation,
     required String pin,
     required Future<void> Function(InsiExchange) retainExchange,
+    PatientInsiCr01Injection? injection,
   }) {
-    checkCard(card);
-    return _retrieve(card: card, pin: pin, retainExchange: retainExchange);
+    final card = preparation.take(_clock());
+    return PatientInsiVitaleNameSearch.run<InsiRetrievalResponse>(
+      card: card,
+      attempt: (name, number) => _retrieve(
+        card: card, vitalePreparation: preparation,
+        requestBirthLastName: name,
+        requestVariant: number == 1
+            ? '1 — nom patronymique : ${name ?? 'absent en carte'}'
+            : '2 — nom usuel : $name',
+        injection: injection, pin: pin, retainExchange: retainExchange,
+      ),
+      isSuccess: (response) => response.result.isSuccess,
+    );
   }
 
   Future<InsiRetrievalResponse> retrieveWithTraits({
@@ -182,6 +234,8 @@ class PatientInsiRetrievalService {
     required String sexCode,
     required String birthDate,
     String? birthPlaceCode,
+    PatientInsiCr01Injection? injection,
+    String? requestVariant,
     required String pin,
     required Future<void> Function(InsiExchange) retainExchange,
   }) {
@@ -193,7 +247,8 @@ class PatientInsiRetrievalService {
       birthDate: birthDate,
       birthPlaceCode: birthPlaceCode,
     );
-    return _retrieve(traitsBody: body, pin: pin, retainExchange: retainExchange);
+    return _retrieve(traitsBody: body, pin: pin, retainExchange: retainExchange,
+        injection: injection, requestVariant: requestVariant);
   }
 
   Future<InsiRetrievalResponse> retrieveWithGivenNames({
@@ -202,6 +257,7 @@ class PatientInsiRetrievalService {
     required String sexCode,
     required String birthDate,
     String? birthPlaceCode,
+    PatientInsiTraitsCr01Mode? cr01Mode,
     required String pin,
     required Future<void> Function(InsiExchange) retainExchange,
   }) {
@@ -212,12 +268,14 @@ class PatientInsiRetrievalService {
         sexCode: sexCode, birthDate: birthDate, birthPlaceCode: birthPlaceCode,
       );
     }
-    return PatientInsiGivenNamesSearch.run<InsiRetrievalResponse>(
+    return PatientInsiTraitsCr01.run<InsiRetrievalResponse>(
       firstNames: firstNames,
-      attempt: (firstName) => retrieveWithTraits(
+      mode: cr01Mode,
+      attempt: (firstName, injection, variant) => retrieveWithTraits(
         birthLastName: birthLastName, firstName: firstName,
         sexCode: sexCode, birthDate: birthDate, birthPlaceCode: birthPlaceCode,
         pin: pin, retainExchange: retainExchange,
+        injection: injection, requestVariant: variant,
       ),
       isSuccess: (response) => response.result.isSuccess,
     );
@@ -250,17 +308,27 @@ class PatientInsiRetrievalService {
 
   Future<InsiRetrievalResponse> _retrieve({
     VitaleIdentity? card,
+    InsiVitalePreparation? vitalePreparation,
+    String? requestBirthLastName,
+    String? requestVariant,
+    PatientInsiCr01Injection? injection,
     String? traitsBody,
     required String pin,
     required Future<void> Function(InsiExchange) retainExchange,
   }) => _execute<InsiRetrievalResponse>(
-    card: card, traitsBody: traitsBody, pin: pin, retainExchange: retainExchange,
+    card: card, vitalePreparation: vitalePreparation,
+    requestBirthLastName: requestBirthLastName,
+    requestVariant: requestVariant, injection: injection,
+    traitsBody: traitsBody, pin: pin, retainExchange: retainExchange,
     requestAction: card == null ? PatientFrInsiWsIns2EnvelopeBuilder.action : action,
     readResponse: (exchange, professional) {
       final parsed = const PatientFrInsiResponseParser().parseXml(exchange.responseXml!);
       if (parsed.isFault) {
+        final fault = parsed.fault!;
         throw StateError(
-          'Le serveur INSi a refusé la demande. La fiche reste inchangée.',
+          'Erreur INSi (${fault.code}) : ${fault.description} '
+          '${fault.reason == null ? '' : '${fault.reason} '}'
+          'La fiche reste inchangée. Aucun nouvel appel automatique.',
         );
       }
       if (exchange.httpStatus != 200) {
@@ -303,12 +371,22 @@ class PatientInsiRetrievalService {
 
   Future<T> _execute<T>({
     VitaleIdentity? card,
+    InsiVitalePreparation? vitalePreparation,
+    String? requestBirthLastName,
+    String? requestVariant,
+    PatientInsiCr01Injection? injection,
     String? traitsBody,
     required String pin,
     required String requestAction,
     required T Function(InsiExchange, String) readResponse,
     required Future<void> Function(InsiExchange) retainExchange,
   }) async {
+    if (card != null) {
+      if (vitalePreparation == null) {
+        throw StateError('Relisez la carte Vitale avant cet appel INSi.');
+      }
+      vitalePreparation.ensureFresh(_clock());
+    }
     final cfg = await configuration();
     checkConfiguration(cfg);
     cfg['version'] = (await PackageInfo.fromPlatform()).version;
@@ -333,7 +411,7 @@ class PatientInsiRetrievalService {
       final certificate = DmpWireCertificate.parse(
         public['certificateBase64'] as String,
       );
-      final now = DateTime.now().toUtc();
+      final now = _clock().toUtc();
       if (certificate.commonName != profile.nationalId ||
           !certificate.contentCommitment ||
           now.isBefore(certificate.validFrom) ||
@@ -356,26 +434,19 @@ class PatientInsiRetrievalService {
             ),
             x509Certificate: certificate.base64,
           );
-      if (card != null) {
-        List<VitaleIdentity> current;
-        try {
-          current = await VitaleIdentityService().readVitaleIdentities();
-        } catch (_) {
-          throw StateError(
-            'Impossible de contrôler la carte Vitale présente dans le lecteur. '
-            'Vérifiez la carte et le lecteur. Aucune requête INSi envoyée.',
-          );
-        }
-        checkCurrentCard(card, current);
-      }
+      // The Vitale was freshly checked before the explicit card-swap dialog.
+      // The CPS must now remain inserted for authentication and signing.
+      vitalePreparation?.ensureFresh(_clock());
       final id = const Uuid().v4();
-      if (DateTime.now().toUtc().difference(now) > const Duration(minutes: 2)) {
+      if (_clock().toUtc().difference(now) > const Duration(minutes: 2)) {
         throw StateError(
           'Préparation de la demande expirée. Relancez la récupération.',
         );
       }
       final request = card != null
-          ? buildRequest(card, cfg, ps, now, id)
+          ? buildRequest(card, cfg, ps, now, id,
+              vitaleReadAt: vitalePreparation!.readAt,
+              requestBirthLastName: requestBirthLastName)
           : requestAction == PatientFrInsiWsIns3RequestBuilder.action
               ? buildVerificationRequest(traitsBody!, cfg, ps, now, id)
               : buildTraitsRequest(traitsBody!, cfg, ps, now, id);
@@ -386,6 +457,7 @@ class PatientInsiRetrievalService {
         ..body = request;
       return await PatientInsiExchangeTransport(client: client).send<T>(
         id: id, message: message,
+        injection: injection, requestVariant: requestVariant,
         interpret: (exchange) => readResponse(exchange, profile.nationalId),
         retainExchange: retainExchange,
       );
@@ -441,8 +513,10 @@ class PatientInsiRetrievalService {
     Map<String, String> cfg,
     String ps,
     DateTime now,
-    String id,
-  ) {
+    String id, {
+    DateTime? vitaleReadAt,
+    String? requestBirthLastName,
+  }) {
     final insured = matricule(card.nir)!;
     final individual = matricule(card.certifiedNir);
     final date = cardDate(card);
@@ -485,8 +559,10 @@ class PatientInsiRetrievalService {
           'MatriculeOD',
           nest: () => body.element('NumIdentifiant', nest: insured),
         );
-        // Optional: only the known card holder's birth name, never that of a dependent.
-        final name = card.insuredBirthLastName?.trim().toUpperCase();
+        // The card holder's birth name is used first; only the reviewed fallback
+        // may put the beneficiary's card-read used name in this request field.
+        final name = (requestBirthLastName ?? card.insuredBirthLastName)
+            ?.trim().toUpperCase();
         if (name != null && RegExp(r"^[A-Z '\-]+$").hasMatch(name)) {
           body.element('NomNaissance', nest: name);
         }
@@ -500,7 +576,7 @@ class PatientInsiRetrievalService {
       attributes: {
         'xmlns': 'urn:oasis:names:tc:SAML:2.0:assertion',
         'ID': '_${const Uuid().v4()}',
-        'IssueInstant': now.toIso8601String(),
+        'IssueInstant': (vitaleReadAt ?? now).toUtc().toIso8601String(),
         'Version': '2.0',
       },
       nest: () {
@@ -537,6 +613,38 @@ class PatientInsiRetrievalService {
       operationAction: action,
       vitaleAssertionXml: vitale.buildDocument().toXmlString(),
     );
+  }
+}
+
+/// One fresh, verified beneficiary reading, kept in memory for the card swap.
+/// Cannot be constructed from a cached database reading or reused for a retry.
+class InsiVitalePreparation {
+  InsiVitalePreparation._(this.card, this.readAt);
+
+  static const maxAge = Duration(minutes: 2);
+  final VitaleIdentity card;
+  final DateTime readAt;
+  bool _used = false;
+
+  void ensureFresh(DateTime now) {
+    final age = now.toUtc().difference(readAt);
+    if (age.isNegative || age >= maxAge) {
+      throw StateError(
+        'La lecture Vitale a expiré. Réinsérez la carte Vitale et recommencez. '
+        'Aucune requête INSi envoyée.',
+      );
+    }
+  }
+
+  VitaleIdentity take(DateTime now) {
+    if (_used) {
+      throw StateError(
+        'Cette lecture Vitale a déjà été utilisée. Relisez la carte avant de réessayer.',
+      );
+    }
+    ensureFresh(now);
+    _used = true;
+    return card;
   }
 }
 

@@ -1,17 +1,26 @@
 import 'dart:convert';
 import 'dart:io';
 import '../services/patient_insi_cr01_injection.dart';
+import '../services/patient_insi_historical_injection.dart';
+import '../services/patient_insi_nia_injection.dart';
+import '../services/patient_insi_other_regime_injection.dart';
 import 'package:file_picker/file_picker.dart';
 import '../services/patient_insi_exchange.dart';
 import '../services/patient_insi_given_names_search.dart';
+import '../services/patient_insi_traits_cr01.dart';
+import '../services/patient_insi_vitale_name_search.dart';
 import 'package:abak_vitale/abak_vitale.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import '../../../core/settings/macos_directory_access_service.dart';
 import '../../smart_card/widgets/vitale_beneficiary_selector.dart';
 import '../services/patient_qualification_service.dart';
 import '../services/patient_insi_retrieval_service.dart';
 import 'patient_insi_dialogs.dart';
+import 'patient_insi_historical_injection_dialog.dart';
+import 'patient_insi_nia_injection_dialog.dart';
+import 'patient_insi_other_regime_injection_dialog.dart';
 import 'patient_insi_verification_dialog.dart';
 import '../services/cnda_patient_recipe.dart';
 
@@ -520,7 +529,40 @@ class _PatientQualificationScreenState
     }
   }
 
-  Future<void> _retrieveInsi({bool withVitale = true}) async {
+  Future<void> _runCndaGivenNames() async {
+    if (_busy || _dirty || _flags['identity_fictitious'] != true ||
+        _flags['identity_doubtful'] == true) {
+      return;
+    }
+    final mode = await showDialog<PatientInsiTraitsCr01Mode>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Scénarios CNDA 2.07 — plusieurs prénoms'),
+        content: const Text(
+          'Cas 1 : CORSE, DOUME puis JOSEPH puis PIERRE, né le 01/01/1960. '
+          'CR 01 injecté sur la première requête construite et signée, non transmise. '
+          'Les recherches suivantes interrogent réellement le serveur de test.\n\n'
+          'Cas 2 : HOUILLES, PIERRE puis PAUL puis JACQUES, né le 27/01/1993. '
+          'CR 01 injecté sur chaque requête construite et signée. Aucun appel réseau.\n\n'
+          'Le formulaire permettra de vérifier les traits et l’ordre des prénoms. '
+          'La CPS et son PIN restent nécessaires à la signature. Identité inchangée.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Annuler')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext,
+              PatientInsiTraitsCr01Mode.firstResponse), child: const Text('Cas 1')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext,
+              PatientInsiTraitsCr01Mode.allResponses), child: const Text('Cas 2')),
+        ],
+      ),
+    );
+    if (!mounted || mode == null) return;
+    await _retrieveInsi(withVitale: false, traitsCr01Mode: mode);
+  }
+
+  Future<void> _retrieveInsi({bool withVitale = true, bool simulateCr01 = false,
+      PatientInsiTraitsCr01Mode? traitsCr01Mode}) async {
     final record = _record;
     if (_busy || _dirty || record == null ||
         (withVitale && record.vitale == null)) {
@@ -531,13 +573,19 @@ class _PatientQualificationScreenState
       _error = null;
       _message = null;
     });
-    final fictitiousTest = !withVitale && _flags['identity_fictitious'] == true;
+    final fictitiousTest = _flags['identity_fictitious'] == true;
     String? pin;
     try {
-      if (_flags['identity_doubtful'] == true ||
-          (withVitale && _flags['identity_fictitious'] == true)) {
+      if (traitsCr01Mode != null && (withVitale || !fictitiousTest)) {
+        throw StateError('Ce scénario est réservé à la recherche par traits sur une fiche fictive CNDA.');
+      }
+      if (simulateCr01 && (!withVitale || !fictitiousTest)) {
+        throw StateError('Cette simulation est réservée aux fiches fictives CNDA avec lecture Vitale.');
+      }
+      final injection = simulateCr01 ? PatientInsiCr01Injection.officialFixture() : null;
+      if (_flags['identity_doubtful'] == true) {
         throw StateError(
-          'Une identité signalée douteuse ou fictive ne permet pas cet appel.',
+          'Une identité signalée douteuse ne permet pas cet appel.',
         );
       }
       VitaleIdentity? card;
@@ -557,6 +605,15 @@ class _PatientQualificationScreenState
             'sex': _value('sex_code'),
             'date': _value('birth_date'),
             'place': '',
+            if (traitsCr01Mode != null) ...{
+              'name': traitsCr01Mode == PatientInsiTraitsCr01Mode.firstResponse
+                  ? 'CORSE' : 'HOUILLES',
+              'first': traitsCr01Mode == PatientInsiTraitsCr01Mode.firstResponse
+                  ? 'DOUME\nJOSEPH\nPIERRE' : 'PIERRE\nPAUL\nJACQUES',
+              'sex': 'M',
+              'date': traitsCr01Mode == PatientInsiTraitsCr01Mode.firstResponse
+                  ? '1960-01-01' : '1993-01-27',
+            },
           }),
         );
         if (!mounted || traits == null) {
@@ -568,10 +625,27 @@ class _PatientQualificationScreenState
         await service.configuration(),
       );
       if (!mounted) return;
+      InsiVitalePreparation? vitalePreparation;
+      if (withVitale) {
+        final ready = await showDialog<bool>(
+          context: context,
+          builder: (_) => PatientInsiVitaleReadDialog(
+            patient: '${record.patient['last_name']} ${record.patient['first_name']}',
+            isFictitiousTest: fictitiousTest,
+          ),
+        );
+        if (!mounted || ready != true) return;
+        vitalePreparation = await service.prepareVitale(card!);
+        if (!mounted) return;
+      }
       pin = await showDialog<String>(
         context: context,
         builder: (_) => PatientInsiPinDialog(
           withVitale: withVitale,
+          simulateCr01: simulateCr01,
+          traitsSimulationNotice: traitsCr01Mode == null ? null
+              : PatientInsiTraitsCr01.notice(traitsCr01Mode),
+          vitaleNames: withVitale ? PatientInsiVitaleNameSearch.plan(card!) : null,
           maxTraitAttempts: withVitale ? null : PatientInsiGivenNamesSearch.plan(
             traits!['first']!.split(RegExp(r'\r?\n')),
           ).length,
@@ -581,16 +655,22 @@ class _PatientQualificationScreenState
         ),
       );
       if (!mounted || pin == null) return;
+      final variants = <String>[];
+      Future<void> retain(InsiExchange exchange) async {
+        await _service.retainInsiExchange(widget.patientId, exchange);
+        if (exchange.requestVariant != null) variants.add(exchange.requestVariant!);
+      }
       final response = withVitale
           ? await service.retrieve(
-              card: card!, pin: pin,
-              retainExchange: (exchange) => _service.retainInsiExchange(widget.patientId, exchange),
+              preparation: vitalePreparation!, pin: pin,
+              injection: injection, retainExchange: retain,
             )
           : await service.retrieveWithGivenNames(
               birthLastName: traits!['name']!, firstNames: traits['first']!.split(RegExp(r'\r?\n')),
               sexCode: traits['sex']!, birthDate: traits['date']!,
               birthPlaceCode: traits['place'], pin: pin,
-              retainExchange: (exchange) => _service.retainInsiExchange(widget.patientId, exchange),
+              cr01Mode: traitsCr01Mode,
+              retainExchange: retain,
             );
       pin = null;
       final eventId = await _service.retainInsiResponse(
@@ -605,7 +685,16 @@ class _PatientQualificationScreenState
         if (!mounted) return;
         setState(() {
           _apply(updated);
-          _message = result.isNotFound
+          _message = traitsCr01Mode != null
+              ? 'Scénario CNDA 2.07 : ${result.isNotFound ? 'CR 01 — aucune identité trouvée' : 'CR 02 — plusieurs identités possibles'}. '
+                '${variants.length} flux construits et signés. ${variants.join(' ; ')}. '
+                'Identité inchangée. Traces exportables dans l’historique.'
+              : simulateCr01
+              ? 'Simulation CNDA 1.07 — patient inconnu (CR 01). '
+                '${variants.length} requête(s) construite(s) et signée(s), non transmise(s). '
+                '${variants.join(' ; ')}. Aucun appel réseau. Identité inchangée. '
+                'Les requêtes et réponses simulées sont exportables dans l’historique.'
+              : result.isNotFound
               ? 'INSi : aucune identité trouvée. La fiche est inchangée ; la réponse est conservée.'
               : 'INSi : plusieurs identités possibles. La fiche est inchangée ; la réponse est conservée.';
         });
@@ -624,6 +713,11 @@ class _PatientQualificationScreenState
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (traitsCr01Mode != null) ...[
+                    Text('Scénario CNDA 2.07 : ${variants.length} flux construits et signés.'),
+                    Text(variants.join('\n')),
+                    const SizedBox(height: 12),
+                  ],
                   Text(
                     'Fiche ouverte : ${record.patient['last_name']} ${record.patient['first_name']}',
                   ),
@@ -665,11 +759,24 @@ class _PatientQualificationScreenState
                     'Matricule INS : ${result.insNumber ?? 'Absent'} — clé ${result.insKey ?? 'absente'}',
                   ),
                   Text('Autorité : ${result.insOid ?? 'absente'}'),
-                  if ([
-                    '1.2.250.1.213.1.4.9',
-                    '1.2.250.1.213.1.4.11',
-                  ].contains(result.insOid))
-                    const Text('Matricule NIA : identifiant non définitif.'),
+                  if (result.historicalIns.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    const Text(
+                      'INS historisées retournées par INSi',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    for (final historical in result.historicalIns)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          'Matricule INS historisé : ${historical.insNumber} — clé ${historical.insKey}'
+                          '\nAutorité : ${historical.insOid}'
+                          '\nDate de début reçue : ${historical.startDate ?? 'Non fournie'}'
+                          '\nDate de fin reçue : ${historical.endDate ?? 'Non fournie'}',
+                        ),
+                      ),
+                  ],
+                  PatientInsiNiaNotice(oid: result.insOid),
                   const SizedBox(height: 12),
                   if (fictitiousTest)
                     const Text('Patient fictif CNDA : réponse conservée pour les essais, sans rattachement de l’INS ni qualification de l’identité.'),
@@ -711,6 +818,11 @@ class _PatientQualificationScreenState
           () => _error = e is StateError
               ? e.message.toString()
               : e is FormatException
+              ? e.message
+              : e is PlatformException &&
+                    e.code == 'CPS_READ_FAILED' &&
+                    (e.message?.trim().isNotEmpty ?? false)
+              // CpsAccessService supplies a safe diagnostic without PIN/card data.
               ? e.message
               : 'Récupération INSi non effectuée. Vérifiez la CPS, la configuration et la connexion. Aucun nouvel appel automatique.',
         );
@@ -846,11 +958,136 @@ class _PatientQualificationScreenState
     }
   }
 
+  Future<void> _injectCndaHistoricalIns() async {
+    if (_busy ||
+        _dirty ||
+        _flags['identity_fictitious'] != true ||
+        _flags['identity_doubtful'] == true) {
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _message = null;
+    });
+    try {
+      final injection = PatientInsiHistoricalInjection.officialFixture();
+      await _service.retainCndaHistoricalInjection(widget.patientId, injection);
+      final refreshed = await _service.load(widget.patientId);
+      if (!mounted) return;
+      setState(() => _record = refreshed);
+      await showDialog<void>(
+        context: context,
+        builder: (_) => PatientInsiHistoricalInjectionDialog(injection: injection),
+      );
+      if (mounted) {
+        setState(() => _message = 'Simulation CNDA 2.04 cas 2 : INS actif et '
+            '${injection.result.historicalIns.length} INS historisées acquises. '
+            'Réponse et diagnostic exportables dans l’historique. '
+            'Aucune requête créée, aucun appel réseau. Identité inchangée.');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = e is StateError ? e.message.toString()
+            : 'Injection CNDA 2.04 non terminée.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _injectCndaNia() async {
+    if (_busy || _dirty || _flags['identity_fictitious'] != true ||
+        _flags['identity_doubtful'] == true) {
+      return;
+    }
+    setState(() { _busy = true; _error = null; _message = null; });
+    try {
+      final injection = PatientInsiNiaInjection.officialFixture();
+      await _service.retainCndaNiaInjection(widget.patientId, injection);
+      final refreshed = await _service.load(widget.patientId);
+      if (!mounted) return;
+      setState(() => _record = refreshed);
+      await showDialog<void>(
+        context: context,
+        builder: (_) => PatientInsiNiaInjectionDialog(injection: injection),
+      );
+      if (mounted) {
+        setState(() => _message = 'Simulation CNDA 2.05 : NIA retourné, identifiant non définitif. '
+            'Réponse et diagnostic exportables dans l’historique. '
+            'Aucune requête créée, aucun appel réseau. Identité inchangée.');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = e is StateError ? e.message.toString()
+            : 'Injection CNDA 2.05 non terminée.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _injectCndaOtherRegime() async {
+    if (_busy || _dirty || _flags['identity_fictitious'] != true ||
+        _flags['identity_doubtful'] == true) {
+      return;
+    }
+    final testCase = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Simulation CNDA 2.08 — choisir le cas'),
+        content: const Text('Injection du fichier officiel CNDA, sans utilisation de CPS '
+            'ni appel réseau. La réponse sera conservée sans modification de l’identité.\n\n'
+            'Cas 1 : CORSE Anthony, né le 02/03/1980 ; lieu de naissance 2B020.\n'
+            'Cas 2 : HERMAN Gatien, né le 24/03/1981 ; lieu de naissance 63220.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Annuler')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, 1),
+              child: const Text('Cas 1 — CORSE Anthony')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, 2),
+              child: const Text('Cas 2 — HERMAN Gatien')),
+        ],
+      ),
+    );
+    if (!mounted || testCase == null) return;
+    setState(() { _busy = true; _error = null; _message = null; });
+    try {
+      final injection = PatientInsiOtherRegimeInjection.officialFixture(testCase);
+      await _service.retainCndaOtherRegimeInjection(widget.patientId, injection);
+      final refreshed = await _service.load(widget.patientId);
+      if (!mounted) return;
+      setState(() => _record = refreshed);
+      await showDialog<void>(
+        context: context,
+        builder: (_) => PatientInsiOtherRegimeInjectionDialog(injection: injection),
+      );
+      if (mounted) {
+        setState(() => _message = 'Simulation CNDA 2.08 cas $testCase : '
+            '${injection.result.birthLastName} ${injection.result.birthFirstNames}, '
+            'lieu de naissance ${injection.result.birthPlaceCode}. '
+            'Réponse et diagnostic exportables dans l’historique. '
+            'Aucune requête créée, aucun appel réseau. Identité inchangée.');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = e is StateError ? e.message.toString()
+            : 'Injection CNDA 2.08 non terminée.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _exportInsiExchange(Map<String, Object?> event) async {
+    if (_busy) return;
+    debugPrint('ABAK_INSI_EXPORT 1: ouverture du dialogue de classement');
+    setState(() { _busy = true; _error = null; _message = null; });
     final test = TextEditingController();
     final testCase = TextEditingController();
+    MacosDirectoryAccess? directoryAccess;
     try {
-      final label = await showDialog<String>(
+      final route = DialogRoute<String>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Exporter les échanges XML INSi'),
@@ -880,13 +1117,36 @@ class _PatientQualificationScreenState
           ],
         ),
       );
+      final label = await Navigator.of(context).push(route);
+      debugPrint('ABAK_INSI_EXPORT 2: dialogue validé=${label != null}, '
+          'animation=${route.animation?.status}');
+      // Pop's result precedes the closing animation. Wait until the Flutter
+      // dialog is gone before opening the native directory chooser.
+      await route.completed;
+      debugPrint('ABAK_INSI_EXPORT 3: fermeture du dialogue terminée');
       if (label == null || !mounted) {
         return;
       }
-      final directory = await FilePicker.platform.getDirectoryPath(
-        dialogTitle: 'Dossier XML des preuves INSi',
-      );
-      if (directory == null || !mounted) return;
+      final String? directory;
+      if (Platform.isMacOS) {
+        debugPrint('ABAK_INSI_EXPORT 4: appel du sélecteur macOS');
+        directoryAccess = await const MacosDirectoryAccessService()
+            .chooseDirectory(title: 'Dossier XML des preuves INSi');
+        debugPrint('ABAK_INSI_EXPORT 5: retour du sélecteur, '
+            'dossier choisi=${directoryAccess != null}');
+        directory = directoryAccess?.path;
+      } else {
+        directory = await FilePicker.platform.getDirectoryPath(
+          dialogTitle: 'Dossier XML des preuves INSi',
+        );
+      }
+      if (!mounted) return;
+      if (directory == null) {
+        setState(() => _message =
+            'Export annulé : aucun dossier sélectionné. '
+            'L’échange reste conservé dans l’historique.');
+        return;
+      }
       final evidence = Map<String, dynamic>.from(
         jsonDecode(event['after_json'] as String) as Map,
       );
@@ -898,19 +1158,82 @@ class _PatientQualificationScreenState
             event['occurred_at'] as int, isUtc: true,
           ).toIso8601String(),
         }, directory, label);
+      } else if (event['event_kind'] == 'cnda_insi_historical_injection') {
+        await InsiExchange.exportCndaHistorical({
+          ...evidence,
+          'eventId': event['event_id'],
+          'recordedAt': DateTime.fromMillisecondsSinceEpoch(
+            event['occurred_at'] as int, isUtc: true,
+          ).toIso8601String(),
+        }, directory, label);
+      } else if (event['event_kind'] == 'cnda_insi_nia_injection') {
+        await InsiExchange.exportCndaNia({
+          ...evidence,
+          'eventId': event['event_id'],
+          'recordedAt': DateTime.fromMillisecondsSinceEpoch(
+            event['occurred_at'] as int, isUtc: true,
+          ).toIso8601String(),
+        }, directory, label);
+      } else if (event['event_kind'] == 'cnda_insi_other_regime_injection') {
+        await InsiExchange.exportCndaOtherRegime({
+          ...evidence,
+          'eventId': event['event_id'],
+          'recordedAt': DateTime.fromMillisecondsSinceEpoch(
+            event['occurred_at'] as int, isUtc: true,
+          ).toIso8601String(),
+        }, directory, label);
       } else {
         await InsiExchange.export(evidence, directory, label);
       }
       if (mounted) setState(() => _message = 'Échange exporté dans $directory.');
+      debugPrint('ABAK_INSI_EXPORT 6: écriture des preuves terminée');
+    } on PlatformException catch (e) {
+      debugPrint('ABAK_INSI_EXPORT erreur plateforme: ${e.code}');
+      if (mounted) {
+        setState(() => _error =
+            'Export non terminé (${e.code}). '
+            '${e.message ?? 'Impossible d’ouvrir le dossier de destination.'}');
+      }
     } catch (e) {
+      debugPrint('ABAK_INSI_EXPORT erreur: ${e.runtimeType}');
       if (mounted) {
         setState(() => _error = e is StateError
             ? e.message.toString()
             : 'Export non terminé. Vérifiez le dossier choisi.');
       }
     } finally {
+      try {
+        await directoryAccess?.release();
+      } catch (_) {
+        if (mounted && _error == null) {
+          setState(() => _error = 'La fermeture de l’accès au dossier a échoué.');
+        }
+      }
       test.dispose();
       testCase.dispose();
+      if (mounted) setState(() => _busy = false);
+      debugPrint('ABAK_INSI_EXPORT 7: fin de l’export');
+    }
+  }
+
+  static String _insiOtherRegimeLabel(Map<String, Object?> event) {
+    try {
+      final data = jsonDecode(event['after_json'] as String) as Map;
+      return 'Simulation CNDA 2.08 — cas ${data['testCase']} — ${data['source']}';
+    } catch (_) {
+      return 'Simulation CNDA 2.08 — réponse injectée';
+    }
+  }
+
+  static String _insiExchangeLabel(Map<String, Object?> event) {
+    try {
+      final data = jsonDecode(event['after_json'] as String) as Map;
+      final heading = data['simulation'] == true
+          ? 'Simulation CNDA — XML conservés' : 'Échange XML INSi conservé';
+      final variant = data['requestVariant'];
+      return variant is String ? '$heading — $variant' : heading;
+    } catch (_) {
+      return 'Échange XML INSi conservé';
     }
   }
 
@@ -1091,8 +1414,7 @@ class _PatientQualificationScreenState
                 _busy ||
                     _dirty ||
                     record.vitale == null ||
-                    _flags['identity_doubtful'] == true ||
-                    _flags['identity_fictitious'] == true
+                    _flags['identity_doubtful'] == true
                 ? null
                 : _retrieveInsi,
             child: const Text('Récupérer l’INS avec la lecture Vitale'),
@@ -1117,6 +1439,37 @@ class _PatientQualificationScreenState
             onPressed: _busy || _dirty ? null : _injectCndaCr01,
             child: const Text('Simulation CNDA — injecter CR 01'),
           ),
+          if (_flags['identity_fictitious'] == true)
+            OutlinedButton(
+              onPressed: _busy || _dirty || _flags['identity_doubtful'] == true
+                  ? null : _injectCndaHistoricalIns,
+              child: const Text('Simulation CNDA 2.04 — injecter les INS historisées'),
+            ),
+          if (_flags['identity_fictitious'] == true)
+            OutlinedButton(
+              onPressed: _busy || _dirty || _flags['identity_doubtful'] == true
+                  ? null : _injectCndaNia,
+              child: const Text('Simulation CNDA 2.05 — injecter un NIA'),
+            ),
+          if (_flags['identity_fictitious'] == true)
+            OutlinedButton(
+              onPressed: _busy || _dirty || _flags['identity_doubtful'] == true
+                  ? null : _injectCndaOtherRegime,
+              child: const Text('Simulation CNDA 2.08 — bénéficiaires hors régime général'),
+            ),
+          if (_flags['identity_fictitious'] == true)
+            OutlinedButton(
+              onPressed: _busy || _dirty || _flags['identity_doubtful'] == true
+                  ? null : _runCndaGivenNames,
+              child: const Text('Scénarios CNDA 2.07 — plusieurs prénoms / CR 01'),
+            ),
+          if (_flags['identity_fictitious'] == true)
+            OutlinedButton(
+              onPressed: _busy || _dirty || record.vitale == null ||
+                  _flags['identity_doubtful'] == true
+                  ? null : () => _retrieveInsi(simulateCr01: true),
+              child: const Text('Simulation CNDA 1.07 — recherche Vitale / CR 01'),
+            ),
         ],
       ),
       const SizedBox(height: 8),
@@ -1125,7 +1478,7 @@ class _PatientQualificationScreenState
           'Enregistrez les informations de la fiche avant de récupérer l’INS.',
         ),
       if (_flags['identity_fictitious'] == true)
-        const Text('Recherche par traits autorisée pour les patients fictifs CNDA sur le serveur de test uniquement. Aucun rattachement de l’INS ni qualification.'),
+        const Text('Recherches avec carte Vitale et par traits autorisées pour les patients fictifs CNDA sur le serveur de test uniquement. Aucun rattachement de l’INS ni qualification.'),
       const Text('La vérification unitaire d’essai est réservée aux fiches fictives CNDA. '
         'L’INS à vérifier est saisie dans un formulaire distinct ; l’identité et son statut restent inchangés.'),
       const Text(
@@ -1355,7 +1708,12 @@ class _PatientQualificationScreenState
                         'vitale_read' => 'Lecture Vitale rattachée au patient',
                         'cnda_insi_cr01_injection' =>
                             'Simulation CNDA — CR 01 : aucune identité trouvée',
-                        'insi_exchange' => 'Échange XML INSi conservé',
+                        'cnda_insi_historical_injection' =>
+                            'Simulation CNDA 2.04 — cas 2 : INS actif et 2 INS historisées',
+                        'cnda_insi_nia_injection' =>
+                            'Simulation CNDA 2.05 — NIA non définitif',
+                        'cnda_insi_other_regime_injection' => _insiOtherRegimeLabel(event),
+                        'insi_exchange' => _insiExchangeLabel(event),
                         'insi_response' => 'Réponse INSi reçue et conservée',
                         'insi_applied' =>
                           'INS et traits rattachés après comparaison',
@@ -1366,7 +1724,10 @@ class _PatientQualificationScreenState
                         _ => 'Informations enregistrées',
                       }),
                       trailing: (event['event_kind'] == 'insi_exchange' ||
-                          event['event_kind'] == 'cnda_insi_cr01_injection')
+                          event['event_kind'] == 'cnda_insi_cr01_injection' ||
+                          event['event_kind'] == 'cnda_insi_historical_injection' ||
+                          event['event_kind'] == 'cnda_insi_nia_injection' ||
+                          event['event_kind'] == 'cnda_insi_other_regime_injection')
                           ? IconButton(
                               tooltip: 'Exporter les échanges XML INSi',
                               icon: const Icon(Icons.download),

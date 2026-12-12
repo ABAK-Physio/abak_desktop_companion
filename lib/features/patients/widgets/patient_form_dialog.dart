@@ -69,6 +69,7 @@ class _PatientFormDialogState extends State<PatientFormDialog> {
       patientId: initial?.patientId ?? const Uuid().v4(),
       lastName: _lastNameController.text.trim(),
       firstName: _firstNameController.text.trim(),
+      birthLastName: initial?.birthLastName,
       birthDate: _toIsoDate(_birthDateController.text),
       sexCode: _sexCode,
       nir: initial?.nir,
@@ -162,7 +163,11 @@ class _PatientFormDialogState extends State<PatientFormDialog> {
             children: [
               TextFormField(
                 controller: _lastNameController,
-                decoration: InputDecoration(labelText: s.patientForm_lastName),
+                decoration: InputDecoration(
+                  labelText: s.patientForm_lastName,
+                  helperText: s.patientNew_lastNameHelp,
+                  helperMaxLines: 3,
+                ),
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
                     return s.patientForm_lastNameRequired;

@@ -20,8 +20,15 @@ class PatientFrInsiWsIns2RequestBuilder {
     }
     // WS_INS2 accepts exactly one Prenom, including a compound given name.
     // The local list and successive attempts are handled by the caller.
-    if (names.length != 1 || !_validName(names.single, firstName: true)) {
+    if (names.length != 1) {
       throw ArgumentError('Un seul prénom non vide est attendu par requête INSi.');
+    }
+    if (!_validName(names.single, firstName: true)) {
+      throw ArgumentError(
+        'Prénom absent ou incompatible avec le format INSi : '
+        'lettres A à Z, espaces, apostrophes droites et tirets uniquement. '
+        'Les ligatures (Æ, Œ) ne sont pas autorisées.',
+      );
     }
     if (!['M', 'F'].contains(sex)) {
       throw ArgumentError('Le sexe doit être M ou F.');

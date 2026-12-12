@@ -2,6 +2,8 @@ class Patient {
   final String patientId;
   final String lastName;
   final String firstName;
+  // Read-only projection from patient_fr_health_identity, never a patients column.
+  final String? birthLastName;
   final String? birthDate;
   final String sexCode;
   final String? nir;
@@ -13,6 +15,7 @@ class Patient {
     required this.patientId,
     required this.lastName,
     required this.firstName,
+    this.birthLastName,
     this.birthDate,
     required this.sexCode,
     this.nir,
@@ -26,6 +29,7 @@ class Patient {
       patientId: map['patient_id'] as String,
       lastName: map['last_name'] as String,
       firstName: map['first_name'] as String,
+      birthLastName: map['birth_last_name'] as String?,
       birthDate: map['birth_date'] as String?,
       sexCode: map['sex_code'] as String? ?? 'U',
       nir: map['nir'] as String?,

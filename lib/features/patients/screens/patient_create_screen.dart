@@ -17,6 +17,7 @@ import '../../../core/expert/expert_context_info.dart';
 import '../../../core/expert/expert_info_button.dart';
 import '../../../core/settings/application_settings_service.dart';
 
+
 class PatientCreateScreen extends StatefulWidget {
   const PatientCreateScreen({super.key});
 
@@ -694,6 +695,14 @@ class _PatientCreateScreenState extends State<PatientCreateScreen> {
 
       try {
         identities = await _vitaleIdentityService.readVitaleIdentities();
+      } on VitaleReaderSetupException catch (error) {
+        if (!mounted) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message.toString())),
+        );
+        return;
       } on PlatformException catch (error) {
         if (!mounted) {
           return;
@@ -1023,6 +1032,8 @@ class _PatientCreateScreenState extends State<PatientCreateScreen> {
                           controller: _lastNameController,
                           decoration: InputDecoration(
                             labelText: s.patientNew_lastName,
+                            helperText: s.patientNew_lastNameHelp,
+                            helperMaxLines: 3,
                             border: OutlineInputBorder(),
                           ),
                           textInputAction: TextInputAction.next,

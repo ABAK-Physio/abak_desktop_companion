@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:abak_desktop_companion/features/patients/screens/patient_insi_verification_dialog.dart';
@@ -158,5 +159,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Erreur technique INSi : aucune vérification concluante.'), findsOneWidget);
     expect(find.text('Vérification sans succès — code 01'), findsNothing);
+  });
+
+  testWidgets('CPS read failures display their safe diagnostic without a false history notice', (tester) async {
+    var calls = 0;
+    const diagnostic = 'La Cryptolib ne détecte aucune CPS. Vérifiez son insertion et le lecteur.\n'
+      'Diagnostic : étape : C_GetSlotList · code : 0x000000E0';
+    await open(tester, verify: (_, _) async {
+      calls++;
+      throw PlatformException(code: 'CPS_READ_FAILED', message: diagnostic);
+    });
+    await enterPin(tester);
+    await tester.tap(find.text('Vérifier l’INS'));
+    await tester.pumpAndSettle();
+    expect(find.text(diagnostic), findsOneWidget);
+    expect(find.textContaining('échanges conservés dans l’historique'), findsNothing);
+    expect(tester.widget<TextField>(find.byKey(const ValueKey('verify-number'))).controller!.text,
+      sample()['number']);
+    expect(tester.widget<TextField>(find.byKey(const ValueKey('verify-pin'))).controller!.text, isEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    expect(calls, 1);
+    expect(find.textContaining('succès — code 00'), findsNothing);
+  });
+
+  testWidgets('unrecognized native errors do not expose their messages or details', (tester) async {
+    await open(tester, verify: (_, _) async {
+      throw PlatformException(
+        code: 'UNEXPECTED_NATIVE_ERROR',
+        message: 'sensitive-native-message',
+        details: {'secret': 'sensitive-native-details'},
+      );
+    });
+    await enterPin(tester);
+    await tester.tap(find.text('Vérifier l’INS'));
+    await tester.pumpAndSettle();
+    expect(find.text('Vérification non terminée. Aucun nouvel appel automatique.'), findsOneWidget);
+    expect(find.textContaining('sensitive-native'), findsNothing);
+    expect(tester.widget<TextField>(find.byKey(const ValueKey('verify-pin'))).controller!.text, isEmpty);
   });
 }

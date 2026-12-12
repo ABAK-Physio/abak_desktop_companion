@@ -758,6 +758,29 @@ class _SettingsScreenState extends State<_SettingsScreenContent> {
                       Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (context) => VitaleDiagnosticScreen(
+                            readerConfigurationLabels: {
+                              'title': s.vitaleReaders_title,
+                              'explanation': s.vitaleReaders_explanation,
+                              'mode': s.vitaleReaders_mode,
+                              'alternating': s.vitaleReaders_alternating,
+                              'simultaneous': s.vitaleReaders_simultaneous,
+                              'commonReader': s.vitaleReaders_commonReader,
+                              'vitaleReader': s.vitaleReaders_vitaleReader,
+                              'cpsReader': s.vitaleReaders_cpsReader,
+                              'refresh': s.vitaleReaders_refresh,
+                              'save': s.vitaleReaders_save,
+                              'saved': s.vitaleReaders_saved,
+                              'pending': s.vitaleReaders_pending,
+                              'noReaders': s.vitaleReaders_noReaders,
+                              'absent': s.vitaleReaders_absent,
+                              'missing': s.vitaleReaders_missing,
+                              'busy': s.vitaleReaders_busy,
+                              'distinct': s.vitaleReaders_distinct,
+                              'invalid': s.vitaleReaders_invalid,
+                              'corrupt': s.vitaleReaders_corrupt,
+                              'loadFailed': s.vitaleReaders_loadFailed,
+                              'saveFailed': s.vitaleReaders_saveFailed,
+                            },
                             helpAction: ContextHelpButton(
                               technicalInformationLabel: S
                                   .of(context)

@@ -1,5 +1,8 @@
 import 'dart:convert';
 import 'patient_insi_cr01_injection.dart';
+import 'patient_insi_historical_injection.dart';
+import 'patient_insi_nia_injection.dart';
+import 'patient_insi_other_regime_injection.dart';
 import 'patient_insi_exchange.dart';
 import 'package:abak_vitale/abak_vitale.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -237,6 +240,47 @@ class PatientQualificationService {
       'event_kind': 'insi_exchange',
       'before_json': '{}',
       'after_json': jsonEncode(exchange.toMap()),
+    });
+  }
+
+  Future<void> retainCndaHistoricalInjection(
+    String patientId,
+    PatientInsiHistoricalInjection injection,
+  ) => _retainCndaResponseInjection(patientId, injection.toEvidence(),
+      'cnda_insi_historical_injection');
+
+  Future<void> retainCndaNiaInjection(
+    String patientId,
+    PatientInsiNiaInjection injection,
+  ) => _retainCndaResponseInjection(patientId, injection.toEvidence(),
+      'cnda_insi_nia_injection');
+
+  Future<void> retainCndaOtherRegimeInjection(
+    String patientId,
+    PatientInsiOtherRegimeInjection injection,
+  ) => _retainCndaResponseInjection(patientId, injection.toEvidence(),
+      'cnda_insi_other_regime_injection');
+
+  Future<void> _retainCndaResponseInjection(
+    String patientId,
+    Map<String, Object?> evidence,
+    String eventKind,
+  ) async {
+    final db = await _database();
+    await db.transaction((txn) async {
+      final record = await _load(txn, patientId);
+      if (record.identity['identity_fictitious'] != 1 ||
+          record.identity['identity_doubtful'] == 1) {
+        throw StateError('Cette injection est réservée aux fiches fictives CNDA sans doute d’identité.');
+      }
+      await txn.insert('patient_identity_events', {
+        'event_id': const Uuid().v4(),
+        'patient_id': patientId,
+        'occurred_at': DateTime.now().toUtc().millisecondsSinceEpoch,
+        'event_kind': eventKind,
+        'before_json': '{}',
+        'after_json': jsonEncode(evidence),
+      });
     });
   }
 

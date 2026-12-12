@@ -139,9 +139,55 @@ class _ConfigurationState extends State<PatientInsiConfigurationDialog> {
   );
 }
 
-class PatientInsiPinDialog extends StatefulWidget {
-  const PatientInsiPinDialog({super.key, required this.patient, this.withVitale = true, this.isFictitiousTest = false, this.maxTraitAttempts});
+/// Explicit Vitale step, before reading the card or requesting the CPS PIN.
+class PatientInsiVitaleReadDialog extends StatelessWidget {
+  const PatientInsiVitaleReadDialog({
+    super.key, required this.patient, this.isFictitiousTest = false,
+  });
   final String patient;
+  final bool isFictitiousTest;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Étape 1 — Lire la carte Vitale'),
+    content: SizedBox(
+      width: 520,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Patient : $patient'),
+          if (isFictitiousTest)
+            const Text('Patient fictif CNDA — carte Vitale de test uniquement.'),
+          const SizedBox(height: 12),
+          const Text(
+            'Insérez la carte Vitale du patient. Sa lecture sera comparée au '
+            'bénéficiaire enregistré dans cette fiche. '
+            'Vous pourrez ensuite la remplacer par la CPS du kiné. '
+            'Aucun appel INSi à cette étape.',
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context, false),
+        child: const Text('Annuler'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(context, true),
+        child: const Text('Lire la carte Vitale'),
+      ),
+    ],
+  );
+}
+
+class PatientInsiPinDialog extends StatefulWidget {
+  const PatientInsiPinDialog({super.key, required this.patient, this.withVitale = true, this.isFictitiousTest = false, this.maxTraitAttempts, this.vitaleNames, this.simulateCr01 = false, this.traitsSimulationNotice});
+  final String patient;
+  final List<String?>? vitaleNames;
+  final bool simulateCr01;
+  final String? traitsSimulationNotice;
   final int? maxTraitAttempts;
   final bool withVitale;
   final bool isFictitiousTest;
@@ -160,24 +206,42 @@ class _PinState extends State<PatientInsiPinDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Récupérer l’INS — serveur de test'),
+    title: Text(widget.withVitale
+        ? 'Étape 2 — Insérer la CPS'
+        : 'Récupérer l’INS — serveur de test'),
     content: SizedBox(
       width: 520,
-      child: Column(
+      child: SingleChildScrollView(child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('Patient : ${widget.patient}'),
+          if (widget.traitsSimulationNotice != null)
+            Text(widget.traitsSimulationNotice!),
+          if (widget.simulateCr01)
+            const Text('Simulation CNDA 1.07 — la réponse officielle REP_CR01.xml sera injectée pour chaque requête construite. Aucun appel réseau.'),
+          if (widget.vitaleNames != null) ...[
+            Text('Première recherche : nom patronymique ${widget.vitaleNames!.first ?? 'absent en carte'}.'),
+            if (widget.vitaleNames!.length > 1)
+              Text('Si aucun résultat unique n’est trouvé, une seconde recherche utilisera le nom usuel ${widget.vitaleNames!.last}. Arrêt sur erreur technique ; deux recherches maximum.')
+            else
+              const Text('Une seule recherche : aucun nom usuel différent disponible en carte.'),
+          ],
           if (widget.maxTraitAttempts != null)
             Text('Jusqu’à ${widget.maxTraitAttempts} appel(s) INSi : chaque prénom dans l’ordre, puis tous ensemble si nécessaire. Arrêt dès qu’un résultat unique est trouvé.'),
-          if (widget.isFictitiousTest)
+          if (widget.isFictitiousTest && widget.traitsSimulationNotice == null)
             const Text('Patient fictif CNDA — appel au serveur INSi de test. La réponse sera conservée sans rattachement ni qualification.'),
           const SizedBox(height: 12),
           Text(
             '${widget.withVitale
-                ? 'Utilisez une carte Vitale de test et la CPS de test du kiné configuré. '
+                ? 'La carte Vitale a été lue et contrôlée. Insérez maintenant la CPS de test du kiné configuré. '
+                  'Avec un lecteur à un seul emplacement, remplacez la carte Vitale par la CPS. '
+                  'Gardez la CPS insérée et saisissez son PIN. '
+                  'Terminez cette étape dans les deux minutes suivant la lecture Vitale. '
                 : 'Recherche par traits saisis, sans lecture de carte Vitale. Utilisez la CPS de test du kiné configuré. '}'
-            'Cette action authentifie le kiné et transmet les données du bénéficiaire à INSi. '
+            '${widget.traitsSimulationNotice == null
+                ? 'Cette action authentifie le kiné et transmet les données du bénéficiaire à INSi. '
+                : 'Cette action authentifie le kiné et signe les requêtes selon le scénario indiqué ci-dessus. '}'
             'Aucun dépôt DMP. Le PIN n’est pas enregistré.',
           ),
           const SizedBox(height: 16),
@@ -191,7 +255,7 @@ class _PinState extends State<PatientInsiPinDialog> {
             onChanged: (_) => setState(() {}),
           ),
         ],
-      ),
+      )),
     ),
     actions: [
       TextButton(
@@ -202,7 +266,8 @@ class _PinState extends State<PatientInsiPinDialog> {
         onPressed: RegExp(r'^[0-9]{1,16}$').hasMatch(pin.text)
             ? () => Navigator.pop(context, pin.text)
             : null,
-        child: const Text('Interroger INSi'),
+        child: Text(widget.traitsSimulationNotice != null ? 'Lancer le scénario CNDA'
+            : widget.simulateCr01 ? 'Simuler la recherche' : 'Interroger INSi'),
       ),
     ],
   );

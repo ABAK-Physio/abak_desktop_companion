@@ -5,6 +5,7 @@ import '../../generated/l10n.dart';
 
 import 'data/patient_repository.dart';
 import 'models/patient.dart';
+import 'services/patient_name_search.dart';
 import 'patient_detail_screen.dart';
 import 'widgets/patient_form_dialog.dart';
 import '../../core/utils/date_format_utils.dart';
@@ -264,15 +265,9 @@ class _PatientListScreenState extends State<PatientListScreen> {
       ),
     );
 
-    final filteredPatients = patients.where((patient) {
-      final query = _searchQuery.toLowerCase().trim();
-
-      if (query.isEmpty) return true;
-
-      return patient.lastName.toLowerCase().contains(query) ||
-          patient.firstName.toLowerCase().contains(query) ||
-          patient.displayName.toLowerCase().contains(query);
-    }).toList();
+    final filteredPatients = patients
+        .where((patient) => PatientNameSearch.matches(patient, _searchQuery))
+        .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -355,6 +350,7 @@ class _PatientListScreenState extends State<PatientListScreen> {
                   separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, index) {
                     final patient = filteredPatients[index];
+                    final birthName = PatientNameSearch.distinctBirthName(patient);
 
                     final archivedAt = patient.archivedAt;
 
@@ -373,38 +369,45 @@ class _PatientListScreenState extends State<PatientListScreen> {
                         ),
                       ),
                       title: Text(patient.displayName),
-                      subtitle: _showArchived
-                          ? Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${s.patientList_sex} : ${patient.sexCode}',
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (birthName != null)
+                            Text('${s.patientList_birthName} : $birthName'),
+                          _showArchived
+                              ? Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${s.patientList_sex} : ${patient.sexCode}',
+                                    ),
+                                    if (archivedAt != null)
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              '${s.patientList_archivedOn} '
+                                              '${DateFormatUtils.formatTimestampForDisplay(context, archivedAt)}'
+                                              '${restorableUntil == null ? '' : ' · ${s.patientList_restorableUntil} ${DateFormatUtils.formatTimestampForDisplay(context, restorableUntil)}'}',
+                                            ),
+                                          ),
+                                          ContextHelpButton(
+                                            technicalInformationLabel: S.of(context).g_helpTooltip,
+                                            title: s.patientList_archivedPatient,
+                                            content: S
+                                                .of(context)
+                                                .help_archived_patient,
+                                          ),
+                                        ],
+                                      ),
+                                  ],
+                                )
+                              : Text(
+                                  '${s.patientList_sex} : ${patient.sexCode}'
+                                  '${patient.birthDate == null ? '' : ' · ${s.patientList_bornOn} ${DateFormatUtils.formatIsoDateForDisplay(context, patient.birthDate)}'}',
                                 ),
-                                if (archivedAt != null)
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          '${s.patientList_archivedOn} '
-                                          '${DateFormatUtils.formatTimestampForDisplay(context, archivedAt)}'
-                                          '${restorableUntil == null ? '' : ' · ${s.patientList_restorableUntil} ${DateFormatUtils.formatTimestampForDisplay(context, restorableUntil)}'}',
-                                        ),
-                                      ),
-                                      ContextHelpButton(
-                                        technicalInformationLabel: S.of(context).g_helpTooltip,
-                                        title: s.patientList_archivedPatient,
-                                        content: S
-                                            .of(context)
-                                            .help_archived_patient,
-                                      ),
-                                    ],
-                                  ),
-                              ],
-                            )
-                          : Text(
-                              '${s.patientList_sex} : ${patient.sexCode}'
-                              '${patient.birthDate == null ? '' : ' · ${s.patientList_bornOn} ${DateFormatUtils.formatIsoDateForDisplay(context, patient.birthDate)}'}',
-                            ),
+                        ],
+                      ),
                       trailing: _showArchived
                           ? IconButton(
                               tooltip: s.patientList_restore,

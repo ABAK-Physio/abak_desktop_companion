@@ -9,6 +9,7 @@ class PatientFrInsiFault {
   final String code;
   final PatientFrInsiFaultSeverity severity;
   final String description;
+  final String? reason;
 
   const PatientFrInsiFault({
     required this.codeValue,
@@ -16,6 +17,7 @@ class PatientFrInsiFault {
     required this.code,
     required this.severity,
     required this.description,
+    this.reason,
   });
 
   bool get isSender => codeValue == 'Sender';

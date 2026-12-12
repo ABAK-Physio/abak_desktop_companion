@@ -74,26 +74,40 @@ class PatientFrInsiFaultParser {
       'Detail',
     );
 
+    // The test service uses Erreur attributes; older fixtures use child nodes.
+    final errorElement = firstElementByLocalName(
+      detailElement?.children ?? const [],
+      'Erreur',
+    );
+    String? attributeText(String name) {
+      final value = errorElement?.getAttribute(name)?.trim();
+      return value == null || value.isEmpty ? null : value;
+    }
+    final reasonElement = firstElementByLocalName(faultElement.children, 'Reason');
+    final reason = elementText(firstElementByLocalName(
+      reasonElement?.children ?? const [], 'Text',
+    ));
+
     final code = elementText(
       firstElementByLocalName(
         detailElement?.children ?? const [],
         'Code',
       ),
-    );
+    ) ?? attributeText('code');
 
     final severity = elementText(
       firstElementByLocalName(
         detailElement?.children ?? const [],
         'Severite',
       ),
-    );
+    ) ?? attributeText('severite');
 
     final description = elementText(
       firstElementByLocalName(
         detailElement?.children ?? const [],
         'Descriptif',
       ),
-    );
+    ) ?? elementText(errorElement);
 
     if (codeValue == null ||
         subcode == null ||
@@ -106,11 +120,12 @@ class PatientFrInsiFaultParser {
     }
 
     return PatientFrInsiFault(
-      codeValue: codeValue,
+      codeValue: codeValue.split(':').last,
       subcode: subcode,
       code: code,
       severity: patientFrInsiFaultSeverityFromValue(severity),
       description: description,
+      reason: reason,
     );
   }
 }

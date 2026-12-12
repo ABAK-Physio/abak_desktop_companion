@@ -10,6 +10,7 @@ class PatientFrInsiResultParser {
     String? insNumber,
     String? insKey,
     String? insOid,
+    List<PatientFrInsiHistoricalIns> historicalIns = const [],
     String? birthLastName,
     String? birthFirstNames,
     String? birthDate,
@@ -23,6 +24,7 @@ class PatientFrInsiResultParser {
       insNumber: insNumber,
       insKey: insKey,
       insOid: insOid,
+      historicalIns: List<PatientFrInsiHistoricalIns>.unmodifiable(historicalIns),
       birthLastName: birthLastName,
       birthFirstNames: birthFirstNames,
       birthDate: birthDate,
@@ -91,11 +93,31 @@ class PatientFrInsiResultParser {
 
     final active = one('INSACTIF');
     final traits = one('TIQ');
+    final historical = individuElements.single.childElements
+        .where((element) => element.name.local == 'INSHISTO')
+        .map((element) {
+          String requiredText(String name) {
+            final value = singleElementText(name, element);
+            if (value == null) {
+              throw FormatException('Réponse INSi : INSHISTO/$name absent.');
+            }
+            return value;
+          }
+
+          return PatientFrInsiHistoricalIns(
+            insNumber: requiredText('NumIdentifiant'),
+            insKey: requiredText('Cle'),
+            insOid: requiredText('OID'),
+            startDate: singleElementText('DateDeb', element),
+            endDate: singleElementText('DateFin', element),
+          );
+        }).toList();
     return parse(
       codeCr: codeCr,
       insNumber: singleElementText('NumIdentifiant', active),
       insKey: singleElementText('Cle', active),
       insOid: singleElementText('OID', active),
+      historicalIns: historical,
       birthLastName: singleElementText('NomNaissance', traits),
       birthFirstNames: singleElementText('ListePrenom', traits),
       birthDate: singleElementText('DateNaissance', traits),

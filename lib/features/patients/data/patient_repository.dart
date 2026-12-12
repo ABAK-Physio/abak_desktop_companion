@@ -17,15 +17,22 @@ class PatientRepository {
         .trim();
   }
 
-  Future<List<Patient>> getAllPatients() async {
+  Future<List<Patient>> getAllPatients() => _getListedPatients();
+
+  Future<List<Patient>> _getListedPatients({bool archived = false}) async {
     final db = await DatabaseService.database;
-
-    final rows = await db.query(
-      'patients',
-      where: 'archived_at IS NULL',
-      orderBy: 'last_name COLLATE NOCASE ASC, first_name COLLATE NOCASE ASC',
-    );
-
+    final orderBy = archived
+        ? 'p.archived_at DESC'
+        : 'p.last_name COLLATE NOCASE ASC, p.first_name COLLATE NOCASE ASC';
+    // One identity row at most per patient (patient_id is its primary key).
+    // LEFT JOIN keeps patients whose birth identity has not been entered.
+    final rows = await db.rawQuery('''
+      SELECT p.*, i.birth_last_name AS birth_last_name
+      FROM patients p
+      LEFT JOIN patient_fr_health_identity i ON i.patient_id = p.patient_id
+      WHERE p.archived_at IS ${archived ? 'NOT ' : ''}NULL
+      ORDER BY $orderBy
+    ''');
     return rows.map(Patient.fromMap).toList();
   }
 
@@ -203,17 +210,7 @@ class PatientRepository {
     return patient;
   });
 
-  Future<List<Patient>> getPatients() async {
-    final db = await DatabaseService.database;
-
-    final rows = await db.query(
-      'patients',
-      where: 'archived_at IS NULL',
-      orderBy: 'last_name COLLATE NOCASE ASC, first_name COLLATE NOCASE ASC',
-    );
-
-    return rows.map(Patient.fromMap).toList();
-  }
+  Future<List<Patient>> getPatients() => _getListedPatients();
 
   Future<void> archivePatient(String patientId) => DocumentActivityCoordinator.shared.activity(() async {
     final db = await DatabaseService.database;
@@ -251,17 +248,8 @@ class PatientRepository {
     });
   });
 
-  Future<List<Patient>> getArchivedPatients() async {
-    final db = await DatabaseService.database;
-
-    final rows = await db.query(
-      'patients',
-      where: 'archived_at IS NOT NULL',
-      orderBy: 'archived_at DESC',
-    );
-
-    return rows.map(Patient.fromMap).toList();
-  }
+  Future<List<Patient>> getArchivedPatients() =>
+      _getListedPatients(archived: true);
 
   Future<void> restorePatient(String patientId) => DocumentActivityCoordinator.shared.activity(() async {
     final db = await DatabaseService.database;

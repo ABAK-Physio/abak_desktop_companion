@@ -18,8 +18,10 @@ class S {
   static S? _current;
 
   static S get current {
-    assert(_current != null,
-        'No instance of S was loaded. Try to initialize the S delegate before accessing S.current.');
+    assert(
+      _current != null,
+      'No instance of S was loaded. Try to initialize the S delegate before accessing S.current.',
+    );
     return _current!;
   }
 
@@ -41,8 +43,10 @@ class S {
 
   static S of(BuildContext context) {
     final instance = S.maybeOf(context);
-    assert(instance != null,
-        'No instance of S present in the widget tree. Did you add S.delegate in localizationsDelegates?');
+    assert(
+      instance != null,
+      'No instance of S present in the widget tree. Did you add S.delegate in localizationsDelegates?',
+    );
     return instance!;
   }
 
@@ -1592,7 +1596,8 @@ class S {
 
   /// `Le bilan « {title} » ne sera plus affiché dans l’historique.`
   String careEpisodeReportsWorkspaceScreen_archiveAssessmentMessage(
-      Object title) {
+    Object title,
+  ) {
     return Intl.message(
       'Le bilan « $title » ne sera plus affiché dans l’historique.',
       name: 'careEpisodeReportsWorkspaceScreen_archiveAssessmentMessage',
@@ -1623,7 +1628,9 @@ class S {
 
   /// `Bilan_{patientName}_{title}`
   String careEpisodeReportsWorkspaceScreen_assessmentFileName(
-      Object patientName, Object title) {
+    Object patientName,
+    Object title,
+  ) {
     return Intl.message(
       'Bilan_${patientName}_$title',
       name: 'careEpisodeReportsWorkspaceScreen_assessmentFileName',
@@ -1784,7 +1791,8 @@ class S {
 
   /// `Le bilan « {title} » sera définitivement supprimé. Cette action est irréversible.`
   String careEpisodeReportsWorkspaceScreen_deleteAssessmentMessage(
-      Object title) {
+    Object title,
+  ) {
     return Intl.message(
       'Le bilan « $title » sera définitivement supprimé. Cette action est irréversible.',
       name: 'careEpisodeReportsWorkspaceScreen_deleteAssessmentMessage',
@@ -1925,7 +1933,8 @@ class S {
 
   /// `Un brouillon existe déjà pour ce modèle de {documentLabel}.`
   String careEpisodeReportsWorkspaceScreen_existingTemplateDraftMessage(
-      Object documentLabel) {
+    Object documentLabel,
+  ) {
     return Intl.message(
       'Un brouillon existe déjà pour ce modèle de $documentLabel.',
       name: 'careEpisodeReportsWorkspaceScreen_existingTemplateDraftMessage',
@@ -1946,7 +1955,8 @@ class S {
 
   /// `Souhaitez-vous ajouter le contenu généré à la suite du {documentLabel} actuel ou remplacer le contenu existant ?`
   String careEpisodeReportsWorkspaceScreen_insertTextMessage(
-      Object documentLabel) {
+    Object documentLabel,
+  ) {
     return Intl.message(
       'Souhaitez-vous ajouter le contenu généré à la suite du $documentLabel actuel ou remplacer le contenu existant ?',
       name: 'careEpisodeReportsWorkspaceScreen_insertTextMessage',
@@ -2107,7 +2117,9 @@ class S {
 
   /// `Rapport_{patientName}_{title}`
   String careEpisodeReportsWorkspaceScreen_reportFileName(
-      Object patientName, Object title) {
+    Object patientName,
+    Object title,
+  ) {
     return Intl.message(
       'Rapport_${patientName}_$title',
       name: 'careEpisodeReportsWorkspaceScreen_reportFileName',
@@ -2378,7 +2390,8 @@ class S {
 
   /// `Erreur lors de la création du document Word : {error}`
   String careEpisodeReportsWorkspaceScreen_wordDocumentCreationError(
-      Object error) {
+    Object error,
+  ) {
     return Intl.message(
       'Erreur lors de la création du document Word : $error',
       name: 'careEpisodeReportsWorkspaceScreen_wordDocumentCreationError',
@@ -2419,12 +2432,7 @@ class S {
 
   /// `Fermer`
   String get close {
-    return Intl.message(
-      'Fermer',
-      name: 'close',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Fermer', name: 'close', desc: '', args: []);
   }
 
   /// `Catégorie`
@@ -2609,22 +2617,12 @@ class S {
 
   /// `Adresse`
   String get desktopAddress {
-    return Intl.message(
-      'Adresse',
-      name: 'desktopAddress',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Adresse', name: 'desktopAddress', desc: '', args: []);
   }
 
   /// `Port`
   String get desktopPort {
-    return Intl.message(
-      'Port',
-      name: 'desktopPort',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Port', name: 'desktopPort', desc: '', args: []);
   }
 
   /// `Praticien associé`
@@ -2659,12 +2657,7 @@ class S {
 
   /// `Créer`
   String get deviceForm_create {
-    return Intl.message(
-      'Créer',
-      name: 'deviceForm_create',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Créer', name: 'deviceForm_create', desc: '', args: []);
   }
 
   /// `Nom de l’appareil`
@@ -2889,12 +2882,7 @@ class S {
 
   /// `Erreur`
   String get deviceList_error {
-    return Intl.message(
-      'Erreur',
-      name: 'deviceList_error',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Erreur', name: 'deviceList_error', desc: '', args: []);
   }
 
   /// `Nouvel appareil`
@@ -4019,12 +4007,7 @@ class S {
 
   /// `État`
   String get episodeForms_state {
-    return Intl.message(
-      'État',
-      name: 'episodeForms_state',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('État', name: 'episodeForms_state', desc: '', args: []);
   }
 
   /// `Modèle système`
@@ -4339,12 +4322,7 @@ class S {
 
   /// `Nom`
   String get episodeReport_name {
-    return Intl.message(
-      'Nom',
-      name: 'episodeReport_name',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Nom', name: 'episodeReport_name', desc: '', args: []);
   }
 
   /// `Aucune conclusion renseignée.`
@@ -4699,62 +4677,32 @@ class S {
 
   /// `Préfix ARB`
   String get g_arb_prefix {
-    return Intl.message(
-      'Préfix ARB',
-      name: 'g_arb_prefix',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Préfix ARB', name: 'g_arb_prefix', desc: '', args: []);
   }
 
   /// `Fermer`
   String get g_close {
-    return Intl.message(
-      'Fermer',
-      name: 'g_close',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Fermer', name: 'g_close', desc: '', args: []);
   }
 
   /// `Commentaire`
   String get g_comment {
-    return Intl.message(
-      'Commentaire',
-      name: 'g_comment',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Commentaire', name: 'g_comment', desc: '', args: []);
   }
 
   /// `Contexte`
   String get g_context {
-    return Intl.message(
-      'Contexte',
-      name: 'g_context',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Contexte', name: 'g_context', desc: '', args: []);
   }
 
   /// `Copier`
   String get g_copy {
-    return Intl.message(
-      'Copier',
-      name: 'g_copy',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Copier', name: 'g_copy', desc: '', args: []);
   }
 
   /// `Fichier`
   String get g_file {
-    return Intl.message(
-      'Fichier',
-      name: 'g_file',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Fichier', name: 'g_file', desc: '', args: []);
   }
 
   /// `Afficher l’aide`
@@ -4779,12 +4727,7 @@ class S {
 
   /// `OK`
   String get g_ok {
-    return Intl.message(
-      'OK',
-      name: 'g_ok',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('OK', name: 'g_ok', desc: '', args: []);
   }
 
   /// `Informations techniques`
@@ -4959,12 +4902,7 @@ class S {
 
   /// `Accueil`
   String get home_accueil {
-    return Intl.message(
-      'Accueil',
-      name: 'home_accueil',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Accueil', name: 'home_accueil', desc: '', args: []);
   }
 
   /// `Action requise : associer ce dossier à un patient.`
@@ -4999,12 +4937,7 @@ class S {
 
   /// `Archives`
   String get home_archives {
-    return Intl.message(
-      'Archives',
-      name: 'home_archives',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Archives', name: 'home_archives', desc: '', args: []);
   }
 
   /// `Attention`
@@ -5089,12 +5022,7 @@ class S {
 
   /// `Appareils`
   String get home_devices {
-    return Intl.message(
-      'Appareils',
-      name: 'home_devices',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Appareils', name: 'home_devices', desc: '', args: []);
   }
 
   /// `Erreur lors de la sauvegarde : {error}`
@@ -5129,32 +5057,17 @@ class S {
 
   /// `Échec`
   String get home_failure {
-    return Intl.message(
-      'Échec',
-      name: 'home_failure',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Échec', name: 'home_failure', desc: '', args: []);
   }
 
   /// `Fermer`
   String get home_fermer {
-    return Intl.message(
-      'Fermer',
-      name: 'home_fermer',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Fermer', name: 'home_fermer', desc: '', args: []);
   }
 
   /// `Fichier`
   String get home_file {
-    return Intl.message(
-      'Fichier',
-      name: 'home_file',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Fichier', name: 'home_file', desc: '', args: []);
   }
 
   /// `Historique`
@@ -5169,12 +5082,7 @@ class S {
 
   /// `Accueil`
   String get home_home {
-    return Intl.message(
-      'Accueil',
-      name: 'home_home',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Accueil', name: 'home_home', desc: '', args: []);
   }
 
   /// `Historique des imports`
@@ -5379,12 +5287,7 @@ class S {
 
   /// `Octets`
   String get home_octets {
-    return Intl.message(
-      'Octets',
-      name: 'home_octets',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Octets', name: 'home_octets', desc: '', args: []);
   }
 
   /// `{count} autre(s) exercice(s)`
@@ -5409,12 +5312,7 @@ class S {
 
   /// `Chemin`
   String get home_pathway {
-    return Intl.message(
-      'Chemin',
-      name: 'home_pathway',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Chemin', name: 'home_pathway', desc: '', args: []);
   }
 
   /// `Patient ABAK`
@@ -5429,12 +5327,7 @@ class S {
 
   /// `Patients`
   String get home_patients {
-    return Intl.message(
-      'Patients',
-      name: 'home_patients',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Patients', name: 'home_patients', desc: '', args: []);
   }
 
   /// `{count} association(s) en attente`
@@ -5489,12 +5382,7 @@ class S {
 
   /// `Résultats`
   String get home_results {
-    return Intl.message(
-      'Résultats',
-      name: 'home_results',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Résultats', name: 'home_results', desc: '', args: []);
   }
 
   /// `Scannez ce QR code depuis ABAK Mobile pour configurer automatiquement la connexion au Desktop.`
@@ -5519,32 +5407,17 @@ class S {
 
   /// `Taille`
   String get home_size {
-    return Intl.message(
-      'Taille',
-      name: 'home_size',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Taille', name: 'home_size', desc: '', args: []);
   }
 
   /// `Résoudre`
   String get home_solve {
-    return Intl.message(
-      'Résoudre',
-      name: 'home_solve',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Résoudre', name: 'home_solve', desc: '', args: []);
   }
 
   /// `Succès`
   String get home_success {
-    return Intl.message(
-      'Succès',
-      name: 'home_success',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Succès', name: 'home_success', desc: '', args: []);
   }
 
   /// `Alerte système`
@@ -5599,12 +5472,7 @@ class S {
 
   /// `À faire`
   String get home_to_do_list {
-    return Intl.message(
-      'À faire',
-      name: 'home_to_do_list',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('À faire', name: 'home_to_do_list', desc: '', args: []);
   }
 
   /// `Impossible de charger les imports récents.`
@@ -5639,12 +5507,7 @@ class S {
 
   /// `Vérifier`
   String get home_verify {
-    return Intl.message(
-      'Vérifier',
-      name: 'home_verify',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Vérifier', name: 'home_verify', desc: '', args: []);
   }
 
   /// `Sauvegardes très volumineuses`
@@ -6099,12 +5962,7 @@ class S {
 
   /// `Logo`
   String get information_logo {
-    return Intl.message(
-      'Logo',
-      name: 'information_logo',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Logo', name: 'information_logo', desc: '', args: []);
   }
 
   /// `Version 1.1.0 build 3\nPossibilité de dictée vocale pour les bilans et rapports, nécessite le module gratuit.\nSauvegarde automatique Bilan et Rapport.\nBouton duplication Bilan et Rapport.\nNotes modifiables.\nBouton pour voir tous les tests d'un patient pour un épisode.\nModèles de bilans.\nGraphique automatique si plusieurs résultats pour un test\nCréation d'un document au format docx.\nAffichage de l'aide utilisée pour E72 et E76`
@@ -6299,12 +6157,7 @@ class S {
 
   /// `Annuler`
   String get kobus_cancel {
-    return Intl.message(
-      'Annuler',
-      name: 'kobus_cancel',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Annuler', name: 'kobus_cancel', desc: '', args: []);
   }
 
   /// `Patient proposé`
@@ -6429,12 +6282,7 @@ class S {
 
   /// `Importés`
   String get kobus_imported {
-    return Intl.message(
-      'Importés',
-      name: 'kobus_imported',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Importés', name: 'kobus_imported', desc: '', args: []);
   }
 
   /// `Non traités après interruption`
@@ -6489,12 +6337,7 @@ class S {
 
   /// `Imprimer`
   String get kobus_print {
-    return Intl.message(
-      'Imprimer',
-      name: 'kobus_print',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Imprimer', name: 'kobus_print', desc: '', args: []);
   }
 
   /// `Provenance / statut`
@@ -6509,22 +6352,12 @@ class S {
 
   /// `Motif`
   String get kobus_reason {
-    return Intl.message(
-      'Motif',
-      name: 'kobus_reason',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Motif', name: 'kobus_reason', desc: '', args: []);
   }
 
   /// `Rejetés`
   String get kobus_rejected {
-    return Intl.message(
-      'Rejetés',
-      name: 'kobus_rejected',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Rejetés', name: 'kobus_rejected', desc: '', args: []);
   }
 
   /// `Enregistrer le PDF`
@@ -6719,12 +6552,7 @@ class S {
 
   /// `Chargement...`
   String get loading {
-    return Intl.message(
-      'Chargement...',
-      name: 'loading',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Chargement...', name: 'loading', desc: '', args: []);
   }
 
   /// `Sauvegarde annulée.`
@@ -6837,14 +6665,9 @@ class S {
     );
   }
 
-  /// `Fermé`
+  /// `Fermer`
   String get main_close {
-    return Intl.message(
-      'Fermé',
-      name: 'main_close',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Fermer', name: 'main_close', desc: '', args: []);
   }
 
   /// `Déplacer les documents`
@@ -6989,12 +6812,7 @@ class S {
 
   /// `Fermer`
   String get migration_close {
-    return Intl.message(
-      'Fermer',
-      name: 'migration_close',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Fermer', name: 'migration_close', desc: '', args: []);
   }
 
   /// `Réessayer`
@@ -7409,7 +7227,10 @@ class S {
 
   /// `Documents concernés : {documents}\nValidations médicales invalidées : {approvals}\nExécutions de contrôles techniques invalidées : {controls}`
   String migration_impactCompleted(
-      Object documents, Object approvals, Object controls) {
+    Object documents,
+    Object approvals,
+    Object controls,
+  ) {
     return Intl.message(
       'Documents concernés : $documents\nValidations médicales invalidées : $approvals\nExécutions de contrôles techniques invalidées : $controls',
       name: 'migration_impactCompleted',
@@ -7448,10 +7269,10 @@ class S {
     );
   }
 
-  /// `Ce total comprend tous les fichiers des dossiers patients, y compris les fichiers cachés et techniques. Il peut différer du nombre de documents visibles dans le Finder. Les éléments hors dossiers patients restent à la source et ne sont pas inclus dans ce total ni dans le volume.`
+  /// `Ce total comprend tous les fichiers des dossiers patients, y compris les fichiers cachés et techniques. Il peut différer du nombre de documents visibles dans le Gestionnaire de fichiers. Les éléments hors dossiers patients restent à la source et ne sont pas inclus dans ce total ni dans le volume.`
   String get migration_fileCountExplanation {
     return Intl.message(
-      'Ce total comprend tous les fichiers des dossiers patients, y compris les fichiers cachés et techniques. Il peut différer du nombre de documents visibles dans le Finder. Les éléments hors dossiers patients restent à la source et ne sont pas inclus dans ce total ni dans le volume.',
+      'Ce total comprend tous les fichiers des dossiers patients, y compris les fichiers cachés et techniques. Il peut différer du nombre de documents visibles dans le Gestionnaire de fichiers. Les éléments hors dossiers patients restent à la source et ne sont pas inclus dans ce total ni dans le volume.',
       name: 'migration_fileCountExplanation',
       desc: '',
       args: [],
@@ -7480,42 +7301,22 @@ class S {
 
   /// `Kio`
   String get migration_unit_kib {
-    return Intl.message(
-      'Kio',
-      name: 'migration_unit_kib',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Kio', name: 'migration_unit_kib', desc: '', args: []);
   }
 
   /// `Mio`
   String get migration_unit_mib {
-    return Intl.message(
-      'Mio',
-      name: 'migration_unit_mib',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Mio', name: 'migration_unit_mib', desc: '', args: []);
   }
 
   /// `GiO`
   String get migration_unit_gib {
-    return Intl.message(
-      'GiO',
-      name: 'migration_unit_gib',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('GiO', name: 'migration_unit_gib', desc: '', args: []);
   }
 
   /// `Tio`
   String get migration_unit_tib {
-    return Intl.message(
-      'Tio',
-      name: 'migration_unit_tib',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Tio', name: 'migration_unit_tib', desc: '', args: []);
   }
 
   /// `octets`
@@ -7530,12 +7331,7 @@ class S {
 
   /// `Kio`
   String get organization_help {
-    return Intl.message(
-      'Kio',
-      name: 'organization_help',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Kio', name: 'organization_help', desc: '', args: []);
   }
 
   /// `Mio`
@@ -8540,12 +8336,7 @@ class S {
 
   /// `Sexe`
   String get patientDetail_sex {
-    return Intl.message(
-      'Sexe',
-      name: 'patientDetail_sex',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Sexe', name: 'patientDetail_sex', desc: '', args: []);
   }
 
   /// `Activité sportive`
@@ -8610,12 +8401,7 @@ class S {
 
   /// `ans`
   String get patientDetail_years {
-    return Intl.message(
-      'ans',
-      name: 'patientDetail_years',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('ans', name: 'patientDetail_years', desc: '', args: []);
   }
 
   /// `Le dossier doit être autorisé à nouveau. Sélectionnez le dossier commun défini dans les paramètres.`
@@ -8778,20 +8564,30 @@ class S {
     );
   }
 
-  /// `Cette fenêtre permet de renseigner ou de corriger l’identité du patient.\n\nLe nom et le prénom sont obligatoires. Vous pouvez sélectionner la date de naissance dans le calendrier et renseigner le sexe, ou conserver la valeur « Non précisé ».\n\nCliquez sur « Enregistrer » pour valider les modifications. Si le formulaire est ouvert en mode création, le bouton « Créer » permet de créer la fiche.\n\n« Annuler » ferme la fenêtre sans appliquer les modifications. L’ouverture et la fermeture de cette aide conservent votre saisie dans le formulaire.`
+  /// `Cette fenêtre permet de renseigner ou de corriger les informations affichées dans la fiche patient.\n\nLe nom d’usage et le prénom sont obligatoires. Le nom d’usage est le nom affiché dans ABAK. En l’absence de nom d’usage distinct, saisissez le nom de naissance. Le nom de naissance enregistré dans les traits d’identité reste conservé séparément. Vous pouvez sélectionner la date de naissance dans le calendrier et renseigner le sexe, ou conserver la valeur « Non précisé ».\n\nCliquez sur « Enregistrer » pour valider les modifications. Si le formulaire est ouvert en mode création, le bouton « Créer » permet de créer la fiche.\n\n« Annuler » ferme la fenêtre sans appliquer les modifications. L’ouverture et la fermeture de cette aide conservent votre saisie dans le formulaire.`
   String get patientForm_help {
     return Intl.message(
-      'Cette fenêtre permet de renseigner ou de corriger l’identité du patient.\n\nLe nom et le prénom sont obligatoires. Vous pouvez sélectionner la date de naissance dans le calendrier et renseigner le sexe, ou conserver la valeur « Non précisé ».\n\nCliquez sur « Enregistrer » pour valider les modifications. Si le formulaire est ouvert en mode création, le bouton « Créer » permet de créer la fiche.\n\n« Annuler » ferme la fenêtre sans appliquer les modifications. L’ouverture et la fermeture de cette aide conservent votre saisie dans le formulaire.',
+      'Cette fenêtre permet de renseigner ou de corriger les informations affichées dans la fiche patient.\n\nLe nom d’usage et le prénom sont obligatoires. Le nom d’usage est le nom affiché dans ABAK. En l’absence de nom d’usage distinct, saisissez le nom de naissance. Le nom de naissance enregistré dans les traits d’identité reste conservé séparément. Vous pouvez sélectionner la date de naissance dans le calendrier et renseigner le sexe, ou conserver la valeur « Non précisé ».\n\nCliquez sur « Enregistrer » pour valider les modifications. Si le formulaire est ouvert en mode création, le bouton « Créer » permet de créer la fiche.\n\n« Annuler » ferme la fenêtre sans appliquer les modifications. L’ouverture et la fermeture de cette aide conservent votre saisie dans le formulaire.',
       name: 'patientForm_help',
       desc: '',
       args: [],
     );
   }
 
-  /// `Nom`
+  /// `En l’absence de nom d’usage distinct, saisissez le nom de naissance.`
+  String get patientNew_lastNameHelp {
+    return Intl.message(
+      'En l’absence de nom d’usage distinct, saisissez le nom de naissance.',
+      name: 'patientNew_lastNameHelp',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Nom d’usage — nom affiché dans ABAK`
   String get patientForm_lastName {
     return Intl.message(
-      'Nom',
+      'Nom d’usage — nom affiché dans ABAK',
       name: 'patientForm_lastName',
       desc: '',
       args: [],
@@ -8810,12 +8606,7 @@ class S {
 
   /// `Homme`
   String get patientForm_male {
-    return Intl.message(
-      'Homme',
-      name: 'patientForm_male',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Homme', name: 'patientForm_male', desc: '', args: []);
   }
 
   /// `Nouveau patient`
@@ -8830,12 +8621,7 @@ class S {
 
   /// `Autre`
   String get patientForm_other {
-    return Intl.message(
-      'Autre',
-      name: 'patientForm_other',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Autre', name: 'patientForm_other', desc: '', args: []);
   }
 
   /// `Enregistrer`
@@ -8850,12 +8636,7 @@ class S {
 
   /// `Sexe`
   String get patientForm_sex {
-    return Intl.message(
-      'Sexe',
-      name: 'patientForm_sex',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Sexe', name: 'patientForm_sex', desc: '', args: []);
   }
 
   /// `Non précisé`
@@ -8958,6 +8739,16 @@ class S {
     );
   }
 
+  /// `Nom de naissance`
+  String get patientList_birthName {
+    return Intl.message(
+      'Nom de naissance',
+      name: 'patientList_birthName',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Né(e) le`
   String get patientList_bornOn {
     return Intl.message(
@@ -9018,10 +8809,10 @@ class S {
     );
   }
 
-  /// `Cet écran permet de retrouver vos patients et d’accéder à leur dossier.\n\nLes boutons « Actifs » et « Archivés » permettent de choisir la liste affichée. Le nombre indiqué correspond au total des patients de chaque catégorie.\n\nPour rechercher un patient dans la liste affichée, saisissez tout ou partie de son nom ou de son prénom dans le champ de recherche. Cliquez sur sa ligne pour ouvrir son dossier.\n\nLe bouton « Nouveau patient » ouvre l’écran de création d’un patient.\n\nPour un patient actif, l’icône crayon permet de modifier son identité. L’icône d’archivage permet de le retirer de la liste des patients actifs après confirmation.\n\nDans la liste des patients archivés, l’icône de restauration permet de remettre un patient dans la liste des actifs. Une aide spécifique, accessible près de la date d’archivage, précise les modalités de conservation.`
+  /// `Cet écran permet de retrouver vos patients et d’accéder à leur dossier.\n\nLes boutons « Actifs » et « Archivés » permettent de choisir la liste affichée. Le nombre indiqué correspond au total des patients de chaque catégorie.\n\nPour rechercher un patient dans la liste affichée, saisissez tout ou partie de son nom d’usage, de son nom de naissance enregistré ou de son prénom. Vous pouvez associer un nom et un prénom, dans l’ordre souhaité. La recherche ignore les différences de casse et les accents usuels. Chaque patient apparaît une seule fois dans les résultats.\n\nLe nom d’usage est affiché en premier. Le nom de naissance apparaît en complément lorsqu’il est renseigné et différent. Cliquez sur la ligne du patient pour ouvrir son dossier.\n\nLe bouton « Nouveau patient » ouvre l’écran de création d’un patient.\n\nPour un patient actif, l’icône crayon permet de modifier les informations de sa fiche. L’icône d’archivage permet de le retirer de la liste des patients actifs après confirmation.\n\nDans la liste des patients archivés, l’icône de restauration permet de remettre un patient dans la liste des actifs. Une aide spécifique, accessible près de la date d’archivage, précise les modalités de conservation.`
   String get patientList_help {
     return Intl.message(
-      'Cet écran permet de retrouver vos patients et d’accéder à leur dossier.\n\nLes boutons « Actifs » et « Archivés » permettent de choisir la liste affichée. Le nombre indiqué correspond au total des patients de chaque catégorie.\n\nPour rechercher un patient dans la liste affichée, saisissez tout ou partie de son nom ou de son prénom dans le champ de recherche. Cliquez sur sa ligne pour ouvrir son dossier.\n\nLe bouton « Nouveau patient » ouvre l’écran de création d’un patient.\n\nPour un patient actif, l’icône crayon permet de modifier son identité. L’icône d’archivage permet de le retirer de la liste des patients actifs après confirmation.\n\nDans la liste des patients archivés, l’icône de restauration permet de remettre un patient dans la liste des actifs. Une aide spécifique, accessible près de la date d’archivage, précise les modalités de conservation.',
+      'Cet écran permet de retrouver vos patients et d’accéder à leur dossier.\n\nLes boutons « Actifs » et « Archivés » permettent de choisir la liste affichée. Le nombre indiqué correspond au total des patients de chaque catégorie.\n\nPour rechercher un patient dans la liste affichée, saisissez tout ou partie de son nom d’usage, de son nom de naissance enregistré ou de son prénom. Vous pouvez associer un nom et un prénom, dans l’ordre souhaité. La recherche ignore les différences de casse et les accents usuels. Chaque patient apparaît une seule fois dans les résultats.\n\nLe nom d’usage est affiché en premier. Le nom de naissance apparaît en complément lorsqu’il est renseigné et différent. Cliquez sur la ligne du patient pour ouvrir son dossier.\n\nLe bouton « Nouveau patient » ouvre l’écran de création d’un patient.\n\nPour un patient actif, l’icône crayon permet de modifier les informations de sa fiche. L’icône d’archivage permet de le retirer de la liste des patients actifs après confirmation.\n\nDans la liste des patients archivés, l’icône de restauration permet de remettre un patient dans la liste des actifs. Une aide spécifique, accessible près de la date d’archivage, précise les modalités de conservation.',
       name: 'patientList_help',
       desc: '',
       args: [],
@@ -9108,10 +8899,10 @@ class S {
     );
   }
 
-  /// `Rechercher un patient`
+  /// `Rechercher par nom d’usage, nom de naissance ou prénom`
   String get patientList_searchPatient {
     return Intl.message(
-      'Rechercher un patient',
+      'Rechercher par nom d’usage, nom de naissance ou prénom',
       name: 'patientList_searchPatient',
       desc: '',
       args: [],
@@ -9120,12 +8911,7 @@ class S {
 
   /// `Sexe`
   String get patientList_sex {
-    return Intl.message(
-      'Sexe',
-      name: 'patientList_sex',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Sexe', name: 'patientList_sex', desc: '', args: []);
   }
 
   /// `Liste des patients`
@@ -9260,12 +9046,7 @@ class S {
 
   /// `Fermer`
   String get patientNew_close {
-    return Intl.message(
-      'Fermer',
-      name: 'patientNew_close',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Fermer', name: 'patientNew_close', desc: '', args: []);
   }
 
   /// `Cet écran permet la création d’un nouveau patient par saisie ou lecture de la Carte Vitale.`
@@ -9368,10 +9149,10 @@ class S {
     );
   }
 
-  /// `Cet écran permet de créer un patient dans ABAK Companion.\n\nSaisissez son nom et son prénom : ces deux informations sont obligatoires. Vous pouvez compléter sa date de naissance à l’aide du calendrier et renseigner son sexe.\n\nLe bouton de lecture de la carte Vitale permet de récupérer l’identité du patient lorsque le lecteur et le module de lecture sont disponibles. Si plusieurs bénéficiaires sont proposés, sélectionnez la personne concernée, puis vérifiez les informations affichées. La saisie manuelle reste possible.\n\nSi Companion détecte un patient déjà présent, vérifiez les informations proposées avant de poursuivre afin d’éviter un doublon. Un patient archivé peut être proposé à la restauration.\n\nCliquez sur « Créer le patient » pour enregistrer la fiche, ou sur « Annuler » pour quitter sans créer de patient.`
+  /// `Cet écran permet de créer un patient dans ABAK Companion.\n\nSaisissez son nom d’usage et son prénom : ces deux informations sont obligatoires. Le nom d’usage est le nom affiché dans ABAK. En l’absence de nom d’usage distinct, saisissez le nom de naissance. Cette saisie ne renseigne pas automatiquement le trait d’identité « Nom de naissance » : celui-ci reste conservé séparément. Vous pouvez compléter la date de naissance à l’aide du calendrier et renseigner le sexe.\n\nLe bouton de lecture de la carte Vitale permet de récupérer l’identité du patient lorsque le lecteur et le module de lecture sont disponibles. Si plusieurs bénéficiaires sont proposés, sélectionnez la personne concernée, puis vérifiez les informations affichées. La saisie manuelle reste possible.\n\nSi Companion détecte un patient déjà présent, vérifiez les informations proposées avant de poursuivre afin d’éviter un doublon. Un patient archivé peut être proposé à la restauration.\n\nCliquez sur « Créer le patient » pour enregistrer la fiche, ou sur « Annuler » pour quitter sans créer de patient.`
   String get patientNew_help {
     return Intl.message(
-      'Cet écran permet de créer un patient dans ABAK Companion.\n\nSaisissez son nom et son prénom : ces deux informations sont obligatoires. Vous pouvez compléter sa date de naissance à l’aide du calendrier et renseigner son sexe.\n\nLe bouton de lecture de la carte Vitale permet de récupérer l’identité du patient lorsque le lecteur et le module de lecture sont disponibles. Si plusieurs bénéficiaires sont proposés, sélectionnez la personne concernée, puis vérifiez les informations affichées. La saisie manuelle reste possible.\n\nSi Companion détecte un patient déjà présent, vérifiez les informations proposées avant de poursuivre afin d’éviter un doublon. Un patient archivé peut être proposé à la restauration.\n\nCliquez sur « Créer le patient » pour enregistrer la fiche, ou sur « Annuler » pour quitter sans créer de patient.',
+      'Cet écran permet de créer un patient dans ABAK Companion.\n\nSaisissez son nom d’usage et son prénom : ces deux informations sont obligatoires. Le nom d’usage est le nom affiché dans ABAK. En l’absence de nom d’usage distinct, saisissez le nom de naissance. Cette saisie ne renseigne pas automatiquement le trait d’identité « Nom de naissance » : celui-ci reste conservé séparément. Vous pouvez compléter la date de naissance à l’aide du calendrier et renseigner le sexe.\n\nLe bouton de lecture de la carte Vitale permet de récupérer l’identité du patient lorsque le lecteur et le module de lecture sont disponibles. Si plusieurs bénéficiaires sont proposés, sélectionnez la personne concernée, puis vérifiez les informations affichées. La saisie manuelle reste possible.\n\nSi Companion détecte un patient déjà présent, vérifiez les informations proposées avant de poursuivre afin d’éviter un doublon. Un patient archivé peut être proposé à la restauration.\n\nCliquez sur « Créer le patient » pour enregistrer la fiche, ou sur « Annuler » pour quitter sans créer de patient.',
       name: 'patientNew_help',
       desc: '',
       args: [],
@@ -9398,10 +9179,10 @@ class S {
     );
   }
 
-  /// `Nom`
+  /// `Nom d’usage — nom affiché dans ABAK`
   String get patientNew_lastName {
     return Intl.message(
-      'Nom',
+      'Nom d’usage — nom affiché dans ABAK',
       name: 'patientNew_lastName',
       desc: '',
       args: [],
@@ -9460,12 +9241,7 @@ class S {
 
   /// `NIR`
   String get patientNew_nir {
-    return Intl.message(
-      'NIR',
-      name: 'patientNew_nir',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('NIR', name: 'patientNew_nir', desc: '', args: []);
   }
 
   /// `détecté et protégé`
@@ -9490,12 +9266,7 @@ class S {
 
   /// `Non`
   String get patientNew_no {
-    return Intl.message(
-      'Non',
-      name: 'patientNew_no',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Non', name: 'patientNew_no', desc: '', args: []);
   }
 
   /// `Aucun nouveau patient ne sera créé.`
@@ -9530,12 +9301,7 @@ class S {
 
   /// `Autre`
   String get patientNew_other {
-    return Intl.message(
-      'Autre',
-      name: 'patientNew_other',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Autre', name: 'patientNew_other', desc: '', args: []);
   }
 
   /// `Patient déjà enregistré`
@@ -9650,12 +9416,7 @@ class S {
 
   /// `Sexe`
   String get patientNew_sex {
-    return Intl.message(
-      'Sexe',
-      name: 'patientNew_sex',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Sexe', name: 'patientNew_sex', desc: '', args: []);
   }
 
   /// `Identité lue depuis la Carte Vitale`
@@ -10190,12 +9951,7 @@ class S {
 
   /// `jours`
   String get preferences_days {
-    return Intl.message(
-      'jours',
-      name: 'preferences_days',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('jours', name: 'preferences_days', desc: '', args: []);
   }
 
   /// `Mode Expert`
@@ -10500,12 +10256,7 @@ class S {
 
   /// `Réinitialiser`
   String get reset {
-    return Intl.message(
-      'Réinitialiser',
-      name: 'reset',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Réinitialiser', name: 'reset', desc: '', args: []);
   }
 
   /// `Ajouter un commentaire...`
@@ -10750,12 +10501,7 @@ class S {
 
   /// `Annuler`
   String get settings_cancel {
-    return Intl.message(
-      'Annuler',
-      name: 'settings_cancel',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Annuler', name: 'settings_cancel', desc: '', args: []);
   }
 
   /// `Configuration`
@@ -10840,12 +10586,7 @@ class S {
 
   /// `Modifier`
   String get settings_edit {
-    return Intl.message(
-      'Modifier',
-      name: 'settings_edit',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Modifier', name: 'settings_edit', desc: '', args: []);
   }
 
   /// `Dossier d’échange ABAK`
@@ -10930,7 +10671,10 @@ class S {
 
   /// `Export terminé avec {errorCount} erreur(s) : {patientCount} patient(s), {fileCount} fichier(s) exporté(s).`
   String settings_exportCompletedWithErrors(
-      Object errorCount, Object patientCount, Object fileCount) {
+    Object errorCount,
+    Object patientCount,
+    Object fileCount,
+  ) {
     return Intl.message(
       'Export terminé avec $errorCount erreur(s) : $patientCount patient(s), $fileCount fichier(s) exporté(s).',
       name: 'settings_exportCompletedWithErrors',
@@ -11131,12 +10875,7 @@ class S {
 
   /// `Ouvrir`
   String get settings_open {
-    return Intl.message(
-      'Ouvrir',
-      name: 'settings_open',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Ouvrir', name: 'settings_open', desc: '', args: []);
   }
 
   /// `Ouverture du dossier d’échange`
@@ -11591,12 +11330,7 @@ class S {
 
   /// `NIR`
   String get vitaleIdentity_nir {
-    return Intl.message(
-      'NIR',
-      name: 'vitaleIdentity_nir',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('NIR', name: 'vitaleIdentity_nir', desc: '', args: []);
   }
 
   /// `Aucune identité Carte Vitale disponible`
@@ -11641,12 +11375,7 @@ class S {
 
   /// `Sexe`
   String get vitaleIdentity_sex {
-    return Intl.message(
-      'Sexe',
-      name: 'vitaleIdentity_sex',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Sexe', name: 'vitaleIdentity_sex', desc: '', args: []);
   }
 
   /// `Source`
@@ -11689,14 +11418,219 @@ class S {
     );
   }
 
-  /// `Canne`
-  String get walkingAid_cane {
+  /// `Configuration des lecteurs`
+  String get vitaleReaders_title {
     return Intl.message(
-      'Canne',
-      name: 'walkingAid_cane',
+      'Configuration des lecteurs',
+      name: 'vitaleReaders_title',
       desc: '',
       args: [],
     );
+  }
+
+  /// `Choisissez les emplacements utilisés sur cet ordinateur. Les deux configurations sont mémorisées. Dans la liste, un lecteur bifente peut présenter plusieurs interfaces.`
+  String get vitaleReaders_explanation {
+    return Intl.message(
+      'Choisissez les emplacements utilisés sur cet ordinateur. Les deux configurations sont mémorisées. Dans la liste, un lecteur bifente peut présenter plusieurs interfaces.',
+      name: 'vitaleReaders_explanation',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Utilisation des cartes`
+  String get vitaleReaders_mode {
+    return Intl.message(
+      'Utilisation des cartes',
+      name: 'vitaleReaders_mode',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Mono-fente — cartes utilisées successivement`
+  String get vitaleReaders_alternating {
+    return Intl.message(
+      'Mono-fente — cartes utilisées successivement',
+      name: 'vitaleReaders_alternating',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Bifente ou deux lecteurs — cartes présentes simultanément`
+  String get vitaleReaders_simultaneous {
+    return Intl.message(
+      'Bifente ou deux lecteurs — cartes présentes simultanément',
+      name: 'vitaleReaders_simultaneous',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Lecteur commun CPS et carte Vitale`
+  String get vitaleReaders_commonReader {
+    return Intl.message(
+      'Lecteur commun CPS et carte Vitale',
+      name: 'vitaleReaders_commonReader',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Emplacement de la carte Vitale`
+  String get vitaleReaders_vitaleReader {
+    return Intl.message(
+      'Emplacement de la carte Vitale',
+      name: 'vitaleReaders_vitaleReader',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Emplacement de la CPS`
+  String get vitaleReaders_cpsReader {
+    return Intl.message(
+      'Emplacement de la CPS',
+      name: 'vitaleReaders_cpsReader',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Actualiser les lecteurs`
+  String get vitaleReaders_refresh {
+    return Intl.message(
+      'Actualiser les lecteurs',
+      name: 'vitaleReaders_refresh',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enregistrer la configuration`
+  String get vitaleReaders_save {
+    return Intl.message(
+      'Enregistrer la configuration',
+      name: 'vitaleReaders_save',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Configuration enregistrée sur cet ordinateur.`
+  String get vitaleReaders_saved {
+    return Intl.message(
+      'Configuration enregistrée sur cet ordinateur.',
+      name: 'vitaleReaders_saved',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enregistrez vos modifications avant de lancer une lecture.`
+  String get vitaleReaders_pending {
+    return Intl.message(
+      'Enregistrez vos modifications avant de lancer une lecture.',
+      name: 'vitaleReaders_pending',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Aucun lecteur détecté. Vérifiez le branchement puis actualisez la liste.`
+  String get vitaleReaders_noReaders {
+    return Intl.message(
+      'Aucun lecteur détecté. Vérifiez le branchement puis actualisez la liste.',
+      name: 'vitaleReaders_noReaders',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `absent`
+  String get vitaleReaders_absent {
+    return Intl.message(
+      'absent',
+      name: 'vitaleReaders_absent',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Le lecteur sélectionné est absent. Vérifiez son branchement ou choisissez une autre configuration.`
+  String get vitaleReaders_missing {
+    return Intl.message(
+      'Le lecteur sélectionné est absent. Vérifiez son branchement ou choisissez une autre configuration.',
+      name: 'vitaleReaders_missing',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Une opération Carte Vitale est en cours. Réessayez après sa fermeture.`
+  String get vitaleReaders_busy {
+    return Intl.message(
+      'Une opération Carte Vitale est en cours. Réessayez après sa fermeture.',
+      name: 'vitaleReaders_busy',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Sélectionnez deux emplacements différents pour la CPS et la carte Vitale.`
+  String get vitaleReaders_distinct {
+    return Intl.message(
+      'Sélectionnez deux emplacements différents pour la CPS et la carte Vitale.',
+      name: 'vitaleReaders_distinct',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Sélectionnez les lecteurs à utiliser.`
+  String get vitaleReaders_invalid {
+    return Intl.message(
+      'Sélectionnez les lecteurs à utiliser.',
+      name: 'vitaleReaders_invalid',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `La configuration enregistrée est illisible. Contactez l’assistance.`
+  String get vitaleReaders_corrupt {
+    return Intl.message(
+      'La configuration enregistrée est illisible. Contactez l’assistance.',
+      name: 'vitaleReaders_corrupt',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Impossible de charger la configuration des lecteurs.`
+  String get vitaleReaders_loadFailed {
+    return Intl.message(
+      'Impossible de charger la configuration des lecteurs.',
+      name: 'vitaleReaders_loadFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Impossible d’enregistrer la configuration des lecteurs.`
+  String get vitaleReaders_saveFailed {
+    return Intl.message(
+      'Impossible d’enregistrer la configuration des lecteurs.',
+      name: 'vitaleReaders_saveFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Canne`
+  String get walkingAid_cane {
+    return Intl.message('Canne', name: 'walkingAid_cane', desc: '', args: []);
   }
 
   /// `Aide utilisée`
@@ -11711,22 +11645,12 @@ class S {
 
   /// `Aucune`
   String get walkingAid_none {
-    return Intl.message(
-      'Aucune',
-      name: 'walkingAid_none',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Aucune', name: 'walkingAid_none', desc: '', args: []);
   }
 
   /// `Autre`
   String get walkingAid_other {
-    return Intl.message(
-      'Autre',
-      name: 'walkingAid_other',
-      desc: '',
-      args: [],
-    );
+    return Intl.message('Autre', name: 'walkingAid_other', desc: '', args: []);
   }
 
   /// `Rollator 4 roues`

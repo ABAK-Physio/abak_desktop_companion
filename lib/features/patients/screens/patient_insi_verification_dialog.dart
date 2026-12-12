@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../services/patient_fr_insi_ws_ins3_request_builder.dart';
 import '../services/patient_insi_retrieval_service.dart';
@@ -78,8 +79,18 @@ class _VerificationState extends State<PatientInsiVerificationDialog> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => error = e is StateError ? e.message.toString()
-          : 'Vérification non terminée. Consultez les échanges conservés dans l’historique. Aucun nouvel appel automatique.');
+        setState(() {
+          if (e is StateError) {
+            error = e.message.toString();
+          } else if (e is PlatformException &&
+              e.code == 'CPS_READ_FAILED' &&
+              (e.message?.trim().isNotEmpty ?? false)) {
+            // CpsAccessService provides a safe diagnostic without PIN/card data.
+            error = e.message;
+          } else {
+            error = 'Vérification non terminée. Aucun nouvel appel automatique.';
+          }
+        });
       }
     } finally {
       secret = null;
