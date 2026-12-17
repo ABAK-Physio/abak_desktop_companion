@@ -9,7 +9,7 @@ constexpr std::array<Byte, 8> kReply{'A','B','A','K','C','R','0','2'};
 bool Metadata(const Reply& reply) {
   const auto labels = ProfileLabels();
   const auto operation = static_cast<Ulong>(reply.operation);
-  if (operation > 3 || reply.error.size() > 512) return false;
+  if (operation > 4 || reply.error.size() > 512) return false;
   if (reply.success) {
     if (!reply.error.empty()) return false;
     if (reply.operation == Operation::Read) {
@@ -28,7 +28,7 @@ bool Metadata(const Reply& reply) {
             reply.verified || reply.tampered_rejected) return false;
       } else if (!reply.verified || !reply.tampered_rejected || reply.message.empty() ||
           reply.message.size() > 32768 || reply.signature.empty() || reply.signature.size() > 16384 ||
-          reply.algorithm != (reply.operation == Operation::Test ? "RSA-SHA256 / PKCS#1 v1.5" :
+          reply.algorithm != ((reply.operation == Operation::Test || reply.operation == Operation::SignInsi) ? "RSA-SHA256 / PKCS#1 v1.5" :
           "RSA-SHA1 / PKCS#1 v1.5 (lot local)")) return false;
     }
   } else if (!reply.certificates.empty() || !reply.national_id.empty() || !reply.message.empty() ||
@@ -123,7 +123,7 @@ bool EncodeRequest(const Request& request, std::vector<Byte>* bytes) {
 bool DecodeRequest(const std::vector<Byte>& bytes, Request* request) {
   if (!request || bytes.size() > kMaximumRequest) return false;
   Cursor cursor(bytes); Request decoded; Ulong operation = 0;
-  if (!cursor.Number(&operation) || operation > 3 || !cursor.Blob(&decoded.pin, 16) ||
+  if (!cursor.Number(&operation) || operation > 4 || !cursor.Blob(&decoded.pin, 16) ||
       !cursor.Text(&decoded.expected_id, 64) || !cursor.RawText(&decoded.signed_info, 32768) ||
       !cursor.Text(&decoded.expected_certificate, 87384) || !cursor.done()) return false;
   decoded.operation = static_cast<Operation>(operation);
@@ -174,7 +174,7 @@ bool Decode(const std::vector<Byte>& bytes, Reply* reply) {
         !decoded.objects.emplace(name, std::move(value)).second) return false;
   }
   Ulong operation = 0, certificates = 0, verified = 0, tampered = 0;
-  if (!cursor.Number(&operation) || operation > 3 || !cursor.Text(&decoded.error, 512) ||
+  if (!cursor.Number(&operation) || operation > 4 || !cursor.Text(&decoded.error, 512) ||
       !cursor.Text(&decoded.national_id, 64) || !cursor.Number(&certificates) || certificates > 2) return false;
   decoded.operation = static_cast<Operation>(operation);
   for (Ulong i = 0; i < certificates; ++i) {

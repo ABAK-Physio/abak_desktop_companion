@@ -43,6 +43,41 @@ std::string Base64(const std::vector<Byte>& bytes) {
   }
   return out;
 }
+namespace {
+bool DecodeBase64(const std::string& text, std::size_t maximum, std::vector<Byte>* out) {
+  if (text.empty() || text.size() % 4 || text.size() > ((maximum + 2) / 3) * 4) return false;
+  const std::string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  out->clear(); out->reserve(text.size() / 4 * 3);
+  for (std::size_t i = 0; i < text.size(); i += 4) {
+    unsigned int value = 0; unsigned int padding = 0;
+    for (std::size_t j = 0; j < 4; ++j) {
+      const auto ch = text[i + j];
+      if (ch == '=') {
+        if (i + 4 != text.size() || j < 2) return false;
+        ++padding; value <<= 6;
+      } else {
+        const auto digit = alphabet.find(ch);
+        if (padding || digit == std::string::npos) return false;
+        value = (value << 6) | static_cast<unsigned int>(digit);
+      }
+    }
+    out->push_back(static_cast<Byte>(value >> 16));
+    if (padding < 2) out->push_back(static_cast<Byte>(value >> 8));
+    if (!padding) out->push_back(static_cast<Byte>(value));
+  }
+  return out->size() <= maximum && Base64(*out) == text;
+}
+}
+bool VerifyInsiSignature(const PublicCrypto& crypto, const std::string& message,
+                         const std::string& signature, const std::string& certificate) {
+  if (!crypto.inspect || !crypto.verify || message.empty() || message.size() > 32768 ||
+      message.find('\0') != std::string::npos) return false;
+  Certificate cert; cert.role = "signature"; std::vector<Byte> bytes;
+  if (!DecodeBase64(certificate, 65536, &cert.der) ||
+      !DecodeBase64(signature, 16384, &bytes) || !crypto.inspect(&cert)) return false;
+  return crypto.verify(cert.der, message, bytes, true) &&
+      !crypto.verify(cert.der, message + " altered", bytes, true);
+}
 bool SignSession(const Api& api, Ulong session, const Request& request,
                  const PublicCrypto& crypto, Reply* reply) {
   reply->operation = request.operation;
@@ -68,7 +103,8 @@ bool SignSession(const Api& api, Ulong session, const Request& request,
   reply->national_id = request.expected_id;
   if (request.operation == Operation::Prepare) return true; // No private key lookup, no C_Sign.
   const auto& der = reply->certificates[0].der;
-  if (request.operation == Operation::Sign && Base64(der) != request.expected_certificate)
+  if ((request.operation == Operation::Sign || request.operation == Operation::SignInsi) &&
+      Base64(der) != request.expected_certificate)
     return Fail(reply, "identity", "Le certificat a change depuis la preparation du lot.");
   Ulong key = 0; std::vector<Byte> key_id;
   // Never request CKA_VALUE from a private key. Only CKA_ID binds it to the certificate.
@@ -77,8 +113,8 @@ bool SignSession(const Api& api, Ulong session, const Request& request,
     return Fail(reply, "keyBinding", "Impossible d'associer la cle au certificat CPS.");
   if (!api.sign_init || !api.sign)
     return Fail(reply, "GetProcAddress", "Fonctions de signature CPS absentes.");
-  const bool sha256 = request.operation == Operation::Test;
-  reply->message = sha256 ? crypto.challenge() : request.signed_info;
+  const bool sha256 = request.operation == Operation::Test || request.operation == Operation::SignInsi;
+  reply->message = request.operation == Operation::Test ? crypto.challenge() : request.signed_info;
   if (reply->message.empty() || reply->message.size() > 32768)
     return Fail(reply, "verification", "Message de signature invalide.");
   // Same mechanisms as macOS. SHA-1 only for the existing SEL-MP-037 A6-2 local lot.

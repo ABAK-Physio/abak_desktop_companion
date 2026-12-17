@@ -87,7 +87,9 @@ PublicCrypto Crypto() {
 Request Command(Operation operation) {
   Request q; q.operation = operation; q.pin = {'1','2','3','4'};
   if (operation != Operation::Read) q.expected_id = "899700870597";
-  if (operation == Operation::Sign) { q.signed_info = "<SignedInfo>synthetic</SignedInfo>"; q.expected_certificate = "Ag=="; }
+  if (operation == Operation::Sign || operation == Operation::SignInsi) {
+    q.signed_info = "<SignedInfo>synthetic</SignedInfo>"; q.expected_certificate = "Ag==";
+  }
   return q;
 }
 Reply Run(Operation operation, const std::string& fail = "") {
@@ -112,6 +114,16 @@ int main() {
   Check(signed_lot.success && signed_lot.verified && signed_lot.tampered_rejected && !state.sha256 && state.inits == 1 && state.signs == 2, "local lot cycle");
   auto diagnostic = Run(Operation::Test);
   Check(diagnostic.success && state.sha256 && diagnostic.message.find("ABAK CPS LOCAL") == 0, "diagnostic retains SHA256");
+  auto insi = Run(Operation::SignInsi);
+  Check(insi.success && state.sha256 && insi.message == "<SignedInfo>synthetic</SignedInfo>" &&
+      insi.algorithm == "RSA-SHA256 / PKCS#1 v1.5", "INSi signs exact payload with SHA256");
+  Check(Run(Operation::SignInsi, "challenge").success, "INSi never substitutes a diagnostic challenge");
+  const auto unsupported = Run(Operation::SignInsi, "sign-init");
+  Check(!unsupported.success && unsupported.code == 0x70 && state.inits == 1 && state.signs == 0,
+      "unsupported SHA256 mechanism stops without SHA1 fallback or retry");
+  for (const auto* fail : {"pin", "wrong-id", "expired", "bad-cert", "missing-key", "wrong-key",
+       "missing-function", "sign-init", "sign", "verify", "tampered-accepted", "logout", "close", "finalize"})
+    Check(!Run(Operation::SignInsi, fail).success, "INSi fails closed without retry");
   for (const auto* fail : {"pin", "duplicate-cert", "missing-cert", "missing-key", "wrong-key", "same-cert", "cert-find", "cert-final", "huge-attr", "wrong-id", "expired", "bad-cert", "crypto-throw", "missing-function", "sign-init", "size", "huge-signature", "sign", "signature-grew", "signature-zero", "verify", "tampered-accepted", "logout", "close", "finalize"}) {
     const auto result = Run(Operation::Sign, fail); Check(!result.success, fail);
     if (std::string(fail) == "wrong-id" || std::string(fail) == "wrong-key" || std::string(fail) == "same-cert") Check(state.inits == 0 && state.signs == 0, "reject before signing");
@@ -120,7 +132,10 @@ int main() {
   auto request = Command(Operation::Sign); request.expected_certificate = "changed"; state = {}; auto api = Functions(); auto crypto = Crypto();
   auto result = ReadProfile(api, std::move(request.pin), [&](Ulong session, Reply* reply) { return SignSession(api, session, request, crypto, reply); });
   Check(!result.success && result.step == "identity" && state.signs == 0, "changed prepared certificate rejected before sign");
-  for (auto operation : {Operation::Read, Operation::Prepare, Operation::Sign, Operation::Test}) {
+  request = Command(Operation::SignInsi); request.expected_certificate = "changed"; state = {};
+  result = ReadProfile(api, std::move(request.pin), [&](Ulong session, Reply* reply) { return SignSession(api, session, request, crypto, reply); });
+  Check(!result.success && result.step == "identity" && state.signs == 0, "INSi rejects certificate substitution before signing");
+  for (auto operation : {Operation::Read, Operation::Prepare, Operation::Sign, Operation::Test, Operation::SignInsi}) {
     auto q = Command(operation); std::vector<Byte> bytes; Request decoded;
     Check(EncodeRequest(q, &bytes) && DecodeRequest(bytes, &decoded) && decoded.operation == q.operation && decoded.pin == q.pin && decoded.signed_info == q.signed_info, "request roundtrip");
     for (std::size_t i = 0; i < bytes.size(); ++i) { std::vector<Byte> truncated(bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(i)); Request bad; Check(!DecodeRequest(truncated, &bad), "truncated request"); }
@@ -130,7 +145,31 @@ int main() {
   Check(EncodeRequest(request, &bytes), "maximum request bounded"); Request decoded; Check(DecodeRequest(bytes, &decoded), "maximum request decode");
   request.signed_info.push_back('X'); Check(!EncodeRequest(request, &bytes), "oversize signedInfo refused");
   request = Command(Operation::Prepare); request.signed_info = "unexpected"; Check(!EncodeRequest(request, &bytes), "prepare cannot carry payload to sign");
+  request = Command(Operation::SignInsi); request.operation = static_cast<Operation>(5);
+  Check(!EncodeRequest(request, &bytes), "unknown operation rejected");
+  request = Command(Operation::SignInsi); request.signed_info = u8"<SignedInfo>é\nexact</SignedInfo>";
+  Check(EncodeRequest(request, &bytes) && DecodeRequest(bytes, &decoded) &&
+      decoded.signed_info == request.signed_info, "INSi preserves UTF8 canonical bytes through the worker protocol");
   request = Command(Operation::Sign); request.expected_id = "invalid id"; Check(!EncodeRequest(request, &bytes), "invalid identity rejected");
   Check(Base64({}) == "" && Base64({1}) == "AQ==" && Base64({1,2}) == "AQI=" && Base64({1,2,3}) == "AQID", "canonical base64");
+  const std::string info = "<SignedInfo>synthetic</SignedInfo>";
+  auto public_crypto = PublicCrypto{
+    [](Certificate* c) { return c->der == std::vector<Byte>{2}; },
+    [&](const std::vector<Byte>& der, const std::string& msg, const std::vector<Byte>& sig, bool sha256) {
+      return der == std::vector<Byte>{2} && msg == info && sig == std::vector<Byte>{42} && sha256;
+    }, {}};
+  Check(VerifyInsiSignature(public_crypto, info, "Kg==", "Ag=="), "public INSi verification uses exact inputs and SHA256");
+  Check(!VerifyInsiSignature(public_crypto, info + " altered", "Kg==", "Ag=="), "altered SignedInfo rejected");
+  for (const auto* invalid : {"", "K!==", "Kg=", "Kh==", "Kg==\n", "Kg==AAAA", "===="})
+    Check(!VerifyInsiSignature(public_crypto, info, invalid, "Ag=="), "invalid signature encoding rejected");
+  Check(!VerifyInsiSignature(public_crypto, info, "Kg==", "Aw=="), "different certificate rejected");
+  Check(!VerifyInsiSignature(public_crypto, std::string(32769, 'X'), "Kg==", "Ag=="), "oversized SignedInfo rejected");
+  Check(!VerifyInsiSignature(public_crypto, std::string("a\0b", 3), "Kg==", "Ag=="), "NUL SignedInfo rejected");
+  Check(!VerifyInsiSignature(public_crypto, info, Base64(std::vector<Byte>(16385, 42)), "Ag=="), "oversized signature rejected");
+  public_crypto.inspect = [](Certificate*) { return false; };
+  Check(!VerifyInsiSignature(public_crypto, info, "Kg==", "Ag=="), "invalid or expired certificate rejected");
+  public_crypto.inspect = [](Certificate*) { return true; };
+  public_crypto.verify = [](const std::vector<Byte>&, const std::string&, const std::vector<Byte>&, bool) { return true; };
+  Check(!VerifyInsiSignature(public_crypto, info, "Kg==", "Ag=="), "verification rejects a provider accepting altered messages");
   std::cout << checks << " signature/protocol checks passed; fake provider only, no card.\n";
 }

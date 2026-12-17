@@ -14,6 +14,7 @@ add_executable(${BINARY_NAME} WIN32
         "cps/cps_profile_reader.cpp"
         "cps/cps_wire.cpp"
         "cps/cps_signature.cpp"
+        "cps/cps_crypto_windows.cpp"
         "document_controls_channel.cpp"
         "document_controls_executor.cpp"
         "document_controls_launcher.cpp"
@@ -67,5 +68,5 @@ add_executable(ABAKCpsReader
 apply_standard_settings(ABAKCpsReader)
 target_compile_definitions(ABAKCpsReader PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_link_libraries(ABAKCpsReader PRIVATE Wer Crypt32 Bcrypt)
-target_link_libraries(${BINARY_NAME} PRIVATE Shell32 Ole32 Uuid)
+target_link_libraries(${BINARY_NAME} PRIVATE Shell32 Ole32 Uuid Crypt32 Bcrypt)
 add_dependencies(${BINARY_NAME} ABAKCpsReader)

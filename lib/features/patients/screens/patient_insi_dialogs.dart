@@ -183,12 +183,13 @@ class PatientInsiVitaleReadDialog extends StatelessWidget {
 }
 
 class PatientInsiPinDialog extends StatefulWidget {
-  const PatientInsiPinDialog({super.key, required this.patient, this.withVitale = true, this.isFictitiousTest = false, this.maxTraitAttempts, this.vitaleNames, this.simulateCr01 = false, this.traitsSimulationNotice});
+  const PatientInsiPinDialog({super.key, required this.patient, this.withVitale = true, this.isFictitiousTest = false, this.maxTraitAttempts, this.vitaleNames, this.simulateCr01 = false, this.traitsSimulationNotice, this.refineWithBirthPlace = false});
   final String patient;
   final List<String?>? vitaleNames;
   final bool simulateCr01;
   final String? traitsSimulationNotice;
   final int? maxTraitAttempts;
+  final bool refineWithBirthPlace;
   final bool withVitale;
   final bool isFictitiousTest;
   @override
@@ -229,6 +230,8 @@ class _PinState extends State<PatientInsiPinDialog> {
           ],
           if (widget.maxTraitAttempts != null)
             Text('Jusqu’à ${widget.maxTraitAttempts} appel(s) INSi : chaque prénom dans l’ordre, puis tous ensemble si nécessaire. Arrêt dès qu’un résultat unique est trouvé.'),
+          if (widget.refineWithBirthPlace)
+            const Text('La recherche commence sans lieu de naissance. Si plusieurs identités restent possibles, elle reprend avec le code INSEE saisi. Chaque échange est conservé dans l’historique.'),
           if (widget.isFictitiousTest && widget.traitsSimulationNotice == null)
             const Text('Patient fictif CNDA — appel au serveur INSi de test. La réponse sera conservée sans rattachement ni qualification.'),
           const SizedBox(height: 12),
@@ -237,7 +240,10 @@ class _PinState extends State<PatientInsiPinDialog> {
                 ? 'La carte Vitale a été lue et contrôlée. Insérez maintenant la CPS de test du kiné configuré. '
                   'Avec un lecteur à un seul emplacement, remplacez la carte Vitale par la CPS. '
                   'Gardez la CPS insérée et saisissez son PIN. '
-                  'Terminez cette étape dans les deux minutes suivant la lecture Vitale. '
+                  'Si la carte Vitale reste également insérée, une lecture expirée sera '
+                  'renouvelée automatiquement avant l’envoi. '
+                  'Avec un seul emplacement, terminez cette étape dans les deux minutes '
+                  'suivant la lecture Vitale. '
                 : 'Recherche par traits saisis, sans lecture de carte Vitale. Utilisez la CPS de test du kiné configuré. '}'
             '${widget.traitsSimulationNotice == null
                 ? 'Cette action authentifie le kiné et transmet les données du bénéficiaire à INSi. '
@@ -344,7 +350,9 @@ class _TraitsState extends State<PatientInsiTraitsDialog> {
               'dans l’ordre souhaité ; conservez les espaces et tirets d’un prénom composé. '
               'La recherche essaie chaque prénom puis tous ensemble si nécessaire, '
               'et s’arrête dès qu’un résultat unique est trouvé. '
-              'Le code INSEE est laissé vide en première intention. '
+              'Le code INSEE n’est pas transmis en première intention. '
+              'S’il est renseigné et que plusieurs identités restent possibles, '
+              'la recherche reprend avec ce code. '
               'Aucun appel lors de la validation de ce formulaire.',
             ),
             for (final entry in labels.entries)

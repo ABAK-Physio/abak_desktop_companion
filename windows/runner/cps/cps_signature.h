@@ -11,5 +11,8 @@ struct PublicCrypto {
 std::string Base64(const std::vector<Byte>& bytes);
 bool SignSession(const Api& api, Ulong session, const Request& request,
                  const PublicCrypto& crypto, Reply* reply);
+// Bounded public-only verification: no PIN, PKCS11 login or private-key operation.
+bool VerifyInsiSignature(const PublicCrypto& crypto, const std::string& message,
+                         const std::string& signature, const std::string& certificate);
 PublicCrypto WindowsPublicCrypto();
 }

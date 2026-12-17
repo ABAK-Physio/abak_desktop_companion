@@ -29,7 +29,7 @@ struct Mechanism { Ulong type; void* parameter; Ulong length; };
 #pragma pack(pop)
 static_assert(sizeof(Mechanism) == sizeof(void*) + 8, "Windows CK_MECHANISM size.");
 static_assert(offsetof(Mechanism, parameter) == 4, "Windows CK_MECHANISM packing.");
-enum class Operation : Ulong { Read = 0, Prepare = 1, Sign = 2, Test = 3 };
+enum class Operation : Ulong { Read = 0, Prepare = 1, Sign = 2, Test = 3, SignInsi = 4 };
 struct Request {
   Operation operation = Operation::Read;
   std::vector<Byte> pin;

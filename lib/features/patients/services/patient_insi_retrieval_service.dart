@@ -9,7 +9,6 @@ import 'patient_fr_insi_ws_ins2_request_builder.dart';
 import 'patient_fr_insi_ws_ins3_request_builder.dart';
 import 'patient_fr_insi_verification_response_parser.dart';
 import 'package:abak_vitale/abak_vitale.dart';
-import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:uuid/uuid.dart';
@@ -27,8 +26,7 @@ import 'patient_fr_insi_contexte_lps_builder.dart';
 import 'patient_fr_insi_message_id_builder.dart';
 import 'patient_fr_insi_pkcs11_signing_certificate_service.dart';
 import 'patient_fr_insi_ps_assertion_signing_service.dart';
-import 'patient_fr_insi_ps_signature_verification_service.dart';
-import 'patient_fr_insi_ps_signer.dart';
+import 'patient_insi_cps_signer.dart';
 import 'patient_fr_insi_response_parser.dart';
 import 'patient_fr_insi_ws_ins2_envelope_builder.dart';
 
@@ -188,22 +186,48 @@ class PatientInsiRetrievalService {
     checkCard(card);
     final lease = await CpsOperationLease.acquireAvailable();
     try {
-      final readAt = _clock().toUtc();
-      final List<VitaleIdentity> current;
-      try {
-        current = await _readVitale();
-      } catch (_) {
-        throw StateError(
-          'Impossible de contrôler la carte Vitale présente dans le lecteur. '
-          'Insérez la carte Vitale et recommencez. Aucune requête INSi envoyée.',
-        );
-      }
-      checkCurrentCard(card, current);
-      final preparation = InsiVitalePreparation._(card, readAt);
-      preparation.ensureFresh(_clock());
-      return preparation;
+      return await _readVerifiedVitale(card);
     } finally {
       lease.release();
+    }
+  }
+
+  Future<InsiVitalePreparation> _readVerifiedVitale(VitaleIdentity card) async {
+    final readAt = _clock().toUtc();
+    final List<VitaleIdentity> current;
+    try {
+      current = await _readVitale();
+    } catch (_) {
+      throw StateError(
+        'Impossible de contrôler la carte Vitale présente dans le lecteur. '
+        'Insérez la carte Vitale et recommencez. Aucune requête INSi envoyée.',
+      );
+    }
+    checkCurrentCard(card, current);
+    final preparation = InsiVitalePreparation._(card, readAt);
+    preparation.ensureFresh(_clock());
+    return preparation;
+  }
+
+  /// Renew only from a new hardware read of the same card and beneficiary.
+  /// An expired cache is never made fresh by just changing its timestamp.
+  /// During signing, reuse the caller's lease rather than acquiring it again.
+  Future<bool> renewVitaleIfExpired(
+    InsiVitalePreparation preparation, {
+    CpsOperationLease? lease,
+  }) async {
+    final age = _clock().toUtc().difference(preparation.readAt);
+    if (age.isNegative) preparation.ensureFresh(_clock());
+    if (age < InsiVitalePreparation.maxAge) return false;
+    final owned = lease ?? await CpsOperationLease.acquireAvailable();
+    try {
+      if (!owned.active) throw StateError('Session CPS non disponible.');
+      final fresh = await _readVerifiedVitale(preparation.card);
+      preparation._readAt = fresh.readAt;
+      // Keep the original one-use state: renewal never authorizes replay.
+      return true;
+    } finally {
+      if (lease == null) owned.release();
     }
   }
 
@@ -213,7 +237,7 @@ class PatientInsiRetrievalService {
     required Future<void> Function(InsiExchange) retainExchange,
     PatientInsiCr01Injection? injection,
   }) {
-    final card = preparation.take(_clock());
+    final card = preparation._claimForSending(_clock());
     return PatientInsiVitaleNameSearch.run<InsiRetrievalResponse>(
       card: card,
       attempt: (name, number) => _retrieve(
@@ -268,17 +292,51 @@ class PatientInsiRetrievalService {
         sexCode: sexCode, birthDate: birthDate, birthPlaceCode: birthPlaceCode,
       );
     }
-    return PatientInsiTraitsCr01.run<InsiRetrievalResponse>(
-      firstNames: firstNames,
-      mode: cr01Mode,
-      attempt: (firstName, injection, variant) => retrieveWithTraits(
-        birthLastName: birthLastName, firstName: firstName,
-        sexCode: sexCode, birthDate: birthDate, birthPlaceCode: birthPlaceCode,
-        pin: pin, retainExchange: retainExchange,
-        injection: injection, requestVariant: variant,
-      ),
-      isSuccess: (response) => response.result.isSuccess,
-    );
+    final knownPlace = birthPlaceCode?.trim().toUpperCase() ?? '';
+    var ambiguousSeen = false;
+    var attemptNumber = 0;
+
+    Future<InsiRetrievalResponse> search(String? place) =>
+        PatientInsiTraitsCr01.run<InsiRetrievalResponse>(
+          firstNames: firstNames,
+          mode: cr01Mode,
+          attempt: (firstName, injection, variant) async {
+            attemptNumber++;
+            final stage = place == null
+                ? 'sans lieu de naissance'
+                : 'lieu de naissance : $place';
+            final response = await retrieveWithTraits(
+              birthLastName: birthLastName,
+              firstName: firstName,
+              sexCode: sexCode,
+              birthDate: birthDate,
+              birthPlaceCode: place,
+              pin: pin,
+              retainExchange: retainExchange,
+              injection: injection,
+              requestVariant: knownPlace.isEmpty
+                  ? variant
+                  : '${variant ?? '$attemptNumber — prénom : $firstName'} — $stage',
+            );
+            ambiguousSeen = ambiguousSeen || response.result.isAmbiguous;
+            return response;
+          },
+          isSuccess: (response) => response.result.isSuccess,
+        );
+
+    Future<InsiRetrievalResponse> run() async {
+      // RG_INS210: omit the place during the initial ordered given-name search.
+      // Retain every exchange through the same callback, including CR 02.
+      final first = await search(null);
+      if (first.result.isSuccess || !ambiguousSeen || knownPlace.isEmpty) {
+        return first;
+      }
+      // Refine once with the reviewed place. Technical/signing/archive failures
+      // propagate; they never trigger this second search or an automatic retry.
+      return search(knownPlace);
+    }
+
+    return run();
   }
 
   Future<InsiVerificationResponse> verify({
@@ -385,7 +443,6 @@ class PatientInsiRetrievalService {
       if (vitalePreparation == null) {
         throw StateError('Relisez la carte Vitale avant cet appel INSi.');
       }
-      vitalePreparation.ensureFresh(_clock());
     }
     final cfg = await configuration();
     checkConfiguration(cfg);
@@ -396,6 +453,10 @@ class PatientInsiRetrievalService {
     final lease = await CpsOperationLease.acquireAvailable();
     final client = http.Client();
     try {
+      if (vitalePreparation != null) {
+        await renewVitaleIfExpired(vitalePreparation, lease: lease);
+        vitalePreparation.ensureFresh(_clock());
+      }
       final profile = await const CpsAccessService().read(pin, lease: lease);
       if (profile.nationalId != cfg['professional'] ||
           profile.professionCode != 70) {
@@ -404,7 +465,7 @@ class PatientInsiRetrievalService {
         );
       }
       final public = await const PatientFrInsiPkcs11SigningCertificateService()
-          .getCertificate(pin: pin);
+          .getCertificate(pin: pin, expectedNationalId: profile.nationalId);
       if (public['success'] != true || public['certificateBase64'] is! String) {
         throw StateError('Certificat CPS de signature indisponible.');
       }
@@ -422,7 +483,9 @@ class PatientInsiRetrievalService {
       }
       final ps =
           await PatientFrInsiPsAssertionSigningService(
-            signer: _InsiSigner(pin, certificate.base64),
+            signer: PatientInsiCpsSigner(
+              pin: pin, certificate: certificate.base64, professional: profile.nationalId,
+            ),
           ).buildSignedAssertion(
             data: PatientFrInsiPsAssertionData(
               assertionId: '_${const Uuid().v4()}',
@@ -434,9 +497,18 @@ class PatientInsiRetrievalService {
             ),
             x509Certificate: certificate.base64,
           );
-      // The Vitale was freshly checked before the explicit card-swap dialog.
-      // The CPS must now remain inserted for authentication and signing.
-      vitalePreparation?.ensureFresh(_clock());
+      // A slow CPS operation may cross the freshness limit too. Renew before
+      // building the request; do not retry a PIN, signature or HTTP failure.
+      if (vitalePreparation != null) {
+        await renewVitaleIfExpired(vitalePreparation, lease: lease);
+        vitalePreparation.ensureFresh(_clock());
+        if (vitalePreparation.wasRenewed) {
+          requestVariant = '${requestVariant ?? 'Recherche Vitale'} — '
+              'renouvellement automatique Vitale : lecture initiale '
+              '${vitalePreparation.initialReadAt.toIso8601String()} ; '
+              'nouvelle lecture ${vitalePreparation.readAt.toIso8601String()}';
+        }
+      }
       final id = const Uuid().v4();
       if (_clock().toUtc().difference(now) > const Duration(minutes: 2)) {
         throw StateError(
@@ -616,14 +688,18 @@ class PatientInsiRetrievalService {
   }
 }
 
-/// One fresh, verified beneficiary reading, kept in memory for the card swap.
-/// Cannot be constructed from a cached database reading or reused for a retry.
+/// A verified beneficiary reading, kept in memory for one explicit search.
+/// Expiry can be renewed by a verified hardware read, never by cache replay.
 class InsiVitalePreparation {
-  InsiVitalePreparation._(this.card, this.readAt);
+  InsiVitalePreparation._(this.card, DateTime readAt)
+      : initialReadAt = readAt, _readAt = readAt;
 
   static const maxAge = Duration(minutes: 2);
   final VitaleIdentity card;
-  final DateTime readAt;
+  final DateTime initialReadAt;
+  DateTime _readAt;
+  DateTime get readAt => _readAt;
+  bool get wasRenewed => _readAt != initialReadAt;
   bool _used = false;
 
   void ensureFresh(DateTime now) {
@@ -636,12 +712,25 @@ class InsiVitalePreparation {
     }
   }
 
-  VitaleIdentity take(DateTime now) {
+  void _ensureUnused() {
     if (_used) {
       throw StateError(
         'Cette lecture Vitale a déjà été utilisée. Relisez la carte avant de réessayer.',
       );
     }
+  }
+
+  // Reserve the one submission synchronously. An old reading is renewed by
+  // _execute under the card lease before any request can be transmitted.
+  VitaleIdentity _claimForSending(DateTime now) {
+    _ensureUnused();
+    if (now.toUtc().isBefore(readAt)) ensureFresh(now);
+    _used = true;
+    return card;
+  }
+
+  VitaleIdentity take(DateTime now) {
+    _ensureUnused();
     ensureFresh(now);
     _used = true;
     return card;
@@ -674,28 +763,4 @@ class InsiVerificationResponse {
   final String id, xml, requestHash, professional;
   final DateTime receivedAt;
   final PatientFrInsiVerificationResponse result;
-}
-
-class _InsiSigner implements PatientFrInsiPsSigner {
-  _InsiSigner(this.pin, this.certificate);
-  final String pin, certificate;
-  @override
-  Future<String> sign({required String canonicalSignedInfo}) async {
-    final signature = await const MethodChannel('abak_dmp_fr')
-        .invokeMethod<String>('signInsiPsAssertion', {
-          'pin': pin,
-          'canonicalSignedInfo': canonicalSignedInfo,
-        });
-    if (signature == null) throw StateError('Signature CPS absente.');
-    final check = await const PatientFrInsiPsSignatureVerificationService()
-        .verify(
-          canonicalSignedInfo: canonicalSignedInfo,
-          signatureBase64: signature,
-          certificateBase64: certificate,
-        );
-    if (check['success'] != true || check['verified'] != true) {
-      throw StateError('La signature ne correspond pas à la CPS présentée.');
-    }
-    return signature;
-  }
 }

@@ -8,12 +8,14 @@ class PatientFrInsiPkcs11SigningCertificateService {
 
   Future<Map<String, dynamic>> getCertificate({
     required String pin,
+    String? expectedNationalId,
   }) async {
     final result =
     await _channel.invokeMapMethod<String, dynamic>(
       'getPkcs11SigningCertificate',
       {
         'pin': pin,
+        'expectedNationalId': ?expectedNationalId,
       },
     );
 

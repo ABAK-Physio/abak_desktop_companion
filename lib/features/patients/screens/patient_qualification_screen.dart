@@ -23,6 +23,7 @@ import 'patient_insi_nia_injection_dialog.dart';
 import 'patient_insi_other_regime_injection_dialog.dart';
 import 'patient_insi_verification_dialog.dart';
 import '../services/cnda_patient_recipe.dart';
+import '../widgets/patient_identity_history_list.dart';
 
 class PatientQualificationScreen extends StatefulWidget {
   final String patientId;
@@ -638,6 +639,8 @@ class _PatientQualificationScreenState
         vitalePreparation = await service.prepareVitale(card!);
         if (!mounted) return;
       }
+      final refineWithBirthPlace = !withVitale &&
+          (traits!['place'] ?? '').trim().isNotEmpty;
       pin = await showDialog<String>(
         context: context,
         builder: (_) => PatientInsiPinDialog(
@@ -648,7 +651,8 @@ class _PatientQualificationScreenState
           vitaleNames: withVitale ? PatientInsiVitaleNameSearch.plan(card!) : null,
           maxTraitAttempts: withVitale ? null : PatientInsiGivenNamesSearch.plan(
             traits!['first']!.split(RegExp(r'\r?\n')),
-          ).length,
+          ).length * (refineWithBirthPlace ? 2 : 1),
+          refineWithBirthPlace: refineWithBirthPlace,
           isFictitiousTest: fictitiousTest,
           patient:
               '${record.patient['last_name']} ${record.patient['first_name']}',
@@ -1293,9 +1297,9 @@ class _PatientQualificationScreenState
     ),
   );
 
-  static String _date(Object? value) => value is int
+  static String _date(Object? value, {bool withSeconds = false}) => value is int
       ? DateFormat(
-          'dd/MM/yyyy à HH:mm',
+          withSeconds ? 'dd/MM/yyyy à HH:mm:ss' : 'dd/MM/yyyy à HH:mm',
         ).format(DateTime.fromMillisecondsSinceEpoch(value))
       : 'Non renseignée';
 
@@ -1697,50 +1701,45 @@ class _PatientQualificationScreenState
                 ]),
                 _section('Contrôle du justificatif d’identité', _check(record)),
                 _section('Historique de l’identité', [
-                  if (record.events.isEmpty)
-                    const Text(
-                      'Aucun événement enregistré dans cette rubrique.',
-                    ),
-                  for (final event in record.events)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(switch (event['event_kind']) {
-                        'vitale_read' => 'Lecture Vitale rattachée au patient',
-                        'cnda_insi_cr01_injection' =>
-                            'Simulation CNDA — CR 01 : aucune identité trouvée',
-                        'cnda_insi_historical_injection' =>
-                            'Simulation CNDA 2.04 — cas 2 : INS actif et 2 INS historisées',
-                        'cnda_insi_nia_injection' =>
-                            'Simulation CNDA 2.05 — NIA non définitif',
-                        'cnda_insi_other_regime_injection' => _insiOtherRegimeLabel(event),
-                        'insi_exchange' => _insiExchangeLabel(event),
-                        'insi_response' => 'Réponse INSi reçue et conservée',
-                        'insi_applied' =>
-                          'INS et traits rattachés après comparaison',
-                        'identity_checked' =>
-                          'Contrôle du justificatif enregistré',
-                        'identity_changed' =>
-                          'Traits d’identité modifiés ; preuves antérieures conservées dans l’historique',
-                        _ => 'Informations enregistrées',
-                      }),
-                      trailing: (event['event_kind'] == 'insi_exchange' ||
-                          event['event_kind'] == 'cnda_insi_cr01_injection' ||
-                          event['event_kind'] == 'cnda_insi_historical_injection' ||
-                          event['event_kind'] == 'cnda_insi_nia_injection' ||
-                          event['event_kind'] == 'cnda_insi_other_regime_injection')
-                          ? IconButton(
-                              tooltip: 'Exporter les échanges XML INSi',
-                              icon: const Icon(Icons.download),
-                              onPressed: _busy ? null : () => _exportInsiExchange(event),
-                            )
-                          : null,
-                      subtitle: Text(
-                        '${_date(event['occurred_at'])}${event['actor_name'] == null ? '' : ' · ${event['actor_name']}'}',
+                  PatientIdentityHistoryList(children: [
+                    for (final event in record.events)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(switch (event['event_kind']) {
+                          'vitale_read' => 'Lecture Vitale rattachée au patient',
+                          'cnda_insi_cr01_injection' =>
+                              'Simulation CNDA — CR 01 : aucune identité trouvée',
+                          'cnda_insi_historical_injection' =>
+                              'Simulation CNDA 2.04 — cas 2 : INS actif et 2 INS historisées',
+                          'cnda_insi_nia_injection' =>
+                              'Simulation CNDA 2.05 — NIA non définitif',
+                          'cnda_insi_other_regime_injection' => _insiOtherRegimeLabel(event),
+                          'insi_exchange' => _insiExchangeLabel(event),
+                          'insi_response' => 'Réponse INSi reçue et conservée',
+                          'insi_applied' =>
+                            'INS et traits rattachés après comparaison',
+                          'identity_checked' =>
+                            'Contrôle du justificatif enregistré',
+                          'identity_changed' =>
+                            'Traits d’identité modifiés ; preuves antérieures conservées dans l’historique',
+                          _ => 'Informations enregistrées',
+                        }),
+                        trailing: (event['event_kind'] == 'insi_exchange' ||
+                            event['event_kind'] == 'cnda_insi_cr01_injection' ||
+                            event['event_kind'] == 'cnda_insi_historical_injection' ||
+                            event['event_kind'] == 'cnda_insi_nia_injection' ||
+                            event['event_kind'] == 'cnda_insi_other_regime_injection')
+                            ? IconButton(
+                                tooltip: 'Exporter les échanges XML INSi',
+                                icon: const Icon(Icons.download),
+                                onPressed: _busy ? null : () => _exportInsiExchange(event),
+                              )
+                            : null,
+                        subtitle: Text(
+                          '${_date(event['occurred_at'], withSeconds: true)}${event['actor_name'] == null ? '' : ' · ${event['actor_name']}'}',
+                        ),
                       ),
-                    ),
-                  const Text(
-                    'Les 20 derniers événements sont affichés. Les événements plus anciens restent conservés.',
-                  ),
+                  ]),
                 ]),
               ],
             ),

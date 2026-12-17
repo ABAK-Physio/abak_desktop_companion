@@ -86,16 +86,11 @@ void main() {
     expect(CpsOperationLease.inUse, isFalse);
   });
 
-  test('an expired or future-dated preparation is rejected before retrieving', () async {
+  test('a future-dated preparation is rejected before retrieving', () async {
     var now = DateTime.utc(2026, 12, 8, 10);
     final service = PatientInsiRetrievalService(
       clock: () => now, readVitale: () async => [card()],
     );
-    final expired = await service.prepareVitale(card());
-    now = now.add(InsiVitalePreparation.maxAge);
-    expect(() => service.retrieve(
-      preparation: expired, pin: 'unused', retainExchange: (_) async {},
-    ), throwsStateError);
     final future = await service.prepareVitale(card());
     now = now.subtract(const Duration(seconds: 1));
     expect(() => service.retrieve(

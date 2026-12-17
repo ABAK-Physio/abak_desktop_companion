@@ -72,10 +72,10 @@ bool ValidRequest(const Request& request) {
   if (request.operation == Operation::Read)
     return request.expected_id.empty() && request.signed_info.empty() && request.expected_certificate.empty();
   if (request.operation != Operation::Prepare && request.operation != Operation::Sign &&
-      request.operation != Operation::Test) return false;
+      request.operation != Operation::Test && request.operation != Operation::SignInsi) return false;
   if (request.expected_id.empty() || request.expected_id.size() > 64) return false;
   for (auto ch : request.expected_id) if (ch < '0' || ch > '9') return false;
-  if (request.operation != Operation::Sign)
+  if (request.operation != Operation::Sign && request.operation != Operation::SignInsi)
     return request.signed_info.empty() && request.expected_certificate.empty();
   return !request.signed_info.empty() && request.signed_info.size() <= 32768 &&
       request.signed_info.find('\0') == std::string::npos &&

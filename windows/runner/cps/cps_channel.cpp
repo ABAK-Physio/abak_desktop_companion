@@ -3,6 +3,7 @@
 #include "cps_signature.h"
 #include <flutter/standard_method_codec.h>
 #include <atomic>
+#include <cstdio>
 #include <thread>
 #include <utility>
 
@@ -49,13 +50,29 @@ Map Response(cps_windows::Reply reply) {
 bool UnavailableMethod(const std::string& method) {
   return method == "diagnosePkcs11" ||
       method == "loginPkcs11User" || method == "listPkcs11Objects" ||
-      method == "getPkcs11SigningCertificate" || method == "signPkcs11TestMessage";
+      method == "signPkcs11TestMessage";
+}
+enum class InsiResult { None, Certificate, Signature };
+const std::string* TextArgument(const Map* map, const char* key, std::size_t maximum) {
+  if (!map) return nullptr;
+  const auto item = map->find(Value(key));
+  const auto* value = item == map->end() ? nullptr : std::get_if<std::string>(&item->second);
+  return value && !value->empty() && value->size() <= maximum ? value : nullptr;
+}
+std::string InsiFailure(const cps_windows::Reply& reply) {
+  // Only provider diagnostics produced by our worker; never include arguments/PIN.
+  char code[32]{};
+  std::snprintf(code, sizeof(code), "0x%08X", static_cast<unsigned int>(reply.code));
+  return (reply.error.empty() ? "Operation CPS INSi interrompue." : reply.error) +
+      " Etape : " + reply.step + " ; code : " + code +
+      " ; Windows : " + std::to_string(reply.windows_error);
 }
 }
 struct CpsChannel::Pending {
   std::unique_ptr<Result> result;
   cps_windows::Request request;
   cps_windows::Reply reply;
+  InsiResult insi_result = InsiResult::None;
   std::thread thread;
   std::atomic<bool> cancelled{false}, ready{false};
   HWND window = nullptr;
@@ -83,11 +100,36 @@ CpsChannel::CpsChannel(flutter::BinaryMessenger* messenger, HWND window) : windo
       }
       result->Success(Value(utf8)); return;
     }
+    const auto* args = call.arguments() ? std::get_if<Map>(call.arguments()) : nullptr;
+    if (call.method_name() == "verifyInsiPsSignature") {
+      const auto* message = TextArgument(args, "canonicalSignedInfo", 32768);
+      const auto* signature = TextArgument(args, "signatureBase64", 21848);
+      const auto* certificate = TextArgument(args, "certificateBase64", 87384);
+      if (!message || !signature || !certificate) {
+        result->Error("INVALID_INSI_VERIFICATION", "Verification de signature INSi incomplete.");
+        return;
+      }
+      // Public Windows crypto only: this branch never reads a card or asks for a PIN.
+      const bool verified = cps_windows::VerifyInsiSignature(
+          cps_windows::WindowsPublicCrypto(), *message, *signature, *certificate);
+      result->Success(Value(Map{{Value("success"), Value(true)},
+          {Value("verified"), Value(verified)}}));
+      return;
+    }
     cps_windows::Operation operation;
+    InsiResult insi_result = InsiResult::None;
     if (call.method_name() == "readCpsProfile") operation = cps_windows::Operation::Read;
     else if (call.method_name() == "prepareDmpLotLocal") operation = cps_windows::Operation::Prepare;
     else if (call.method_name() == "signDmpLotLocal") operation = cps_windows::Operation::Sign;
     else if (call.method_name() == "testCpsSignature") operation = cps_windows::Operation::Test;
+    else if (call.method_name() == "getPkcs11SigningCertificate") {
+      operation = cps_windows::Operation::Prepare;
+      insi_result = InsiResult::Certificate;
+    }
+    else if (call.method_name() == "signInsiPsAssertion") {
+      operation = cps_windows::Operation::SignInsi;
+      insi_result = InsiResult::Signature;
+    }
     else {
       if (UnavailableMethod(call.method_name()))
         result->Error("CPS_WINDOWS_OPERATION_UNAVAILABLE",
@@ -114,13 +156,15 @@ CpsChannel::CpsChannel(flutter::BinaryMessenger* messenger, HWND window) : windo
     };
     if ((operation != cps_windows::Operation::Read &&
         !parameter("expectedNationalId", 64, &request.expected_id)) ||
-        (operation == cps_windows::Operation::Sign &&
-        (!parameter("signedInfo", 32768, &request.signed_info) ||
+        ((operation == cps_windows::Operation::Sign || operation == cps_windows::Operation::SignInsi) &&
+        (!parameter(insi_result == InsiResult::Signature ? "canonicalSignedInfo" : "signedInfo",
+            32768, &request.signed_info) ||
          !parameter("certificateBase64", 87384, &request.expected_certificate))) ||
         !cps_windows::ValidRequest(request)) {
       result->Error("INVALID_CPS_REQUEST", "Preparation de signature CPS incomplete ou invalide."); return;
     }
     auto pending = std::make_shared<Pending>();
+    pending->insi_result = insi_result;
     pending->request = std::move(request); pending->result = std::move(result);
     pending->window = window_; pending_ = pending;
     try {
@@ -148,6 +192,17 @@ void CpsChannel::Complete() {
   if (pending->thread.joinable()) pending->thread.join();
   if (!pending->reply.transport_error.empty())
     pending->result->Error("CPS_WINDOWS_READER_FAILED", pending->reply.transport_error);
+  else if (pending->insi_result != InsiResult::None && !pending->reply.success)
+    pending->result->Error("CPS_READ_FAILED", InsiFailure(pending->reply));
+  else if (pending->insi_result == InsiResult::Certificate) {
+    auto response = Response(std::move(pending->reply));
+    const auto& certificates = std::get<flutter::EncodableList>(response.at(Value("certificates")));
+    const auto& certificate = std::get<Map>(certificates.at(0));
+    response[Value("certificateBase64")] = certificate.at(Value("certificateBase64"));
+    pending->result->Success(Value(std::move(response)));
+  }
+  else if (pending->insi_result == InsiResult::Signature)
+    pending->result->Success(Value(cps_windows::Base64(pending->reply.signature)));
   else pending->result->Success(Value(Response(std::move(pending->reply))));
   pending_.reset();
 }

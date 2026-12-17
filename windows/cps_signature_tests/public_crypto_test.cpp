@@ -26,6 +26,14 @@ int main() {
   cert.der = kFuture; Check(!crypto.inspect(&cert), "future certificate refused");
   cert.der = {1,2,3}; Check(!crypto.inspect(&cert), "malformed DER refused");
   cert.der = kCertificate; cert.der.push_back(0); Check(!crypto.inspect(&cert), "trailing DER refused");
+  Check(VerifyInsiSignature(crypto, message, Base64(kSignatureSha256), Base64(kCertificate)),
+      "INSi public adapter verifies the real synthetic RSA-SHA256 vector");
+  Check(!VerifyInsiSignature(crypto, message + " altered", Base64(kSignatureSha256), Base64(kCertificate)),
+      "INSi public adapter rejects altered bytes");
+  Check(!VerifyInsiSignature(crypto, message, Base64(kSignatureSha1), Base64(kCertificate)),
+      "INSi public adapter refuses SHA1 downgrade");
+  Check(!VerifyInsiSignature(crypto, message, Base64(kSignatureSha256), Base64(kExpired)),
+      "INSi public adapter refuses expired certificate");
   const auto a = crypto.challenge(), b = crypto.challenge();
   Check(!a.empty() && a != b && a.find("ABAK CPS LOCAL SIGNATURE TEST | ") == 0, "fresh random challenge");
   std::cout << checks << " Windows public crypto checks passed; synthetic vectors, no card.\n";

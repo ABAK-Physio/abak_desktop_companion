@@ -44,7 +44,8 @@ Reply ReadInstalledCryptolib(Request request) {
   CPS_LOAD(close, "C_CloseSession"); CPS_LOAD(find_init, "C_FindObjectsInit");
   CPS_LOAD(find, "C_FindObjects"); CPS_LOAD(find_final, "C_FindObjectsFinal");
   CPS_LOAD(attribute, "C_GetAttributeValue");
-  if (request.operation == Operation::Sign || request.operation == Operation::Test) {
+  if (request.operation == Operation::Sign || request.operation == Operation::SignInsi ||
+      request.operation == Operation::Test) {
     CPS_LOAD(sign_init, "C_SignInit"); CPS_LOAD(sign, "C_Sign");
   }
 #undef CPS_LOAD

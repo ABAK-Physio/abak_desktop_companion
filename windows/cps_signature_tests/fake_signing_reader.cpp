@@ -16,10 +16,11 @@ Reply ReadInstalledCryptolib(Request request) {
     reply.certificates.push_back(c);
   }
   if (request.operation == Operation::Prepare) return reply;
-  if (request.operation == Operation::Sign && request.expected_certificate != Base64({2})) {
+  if ((request.operation == Operation::Sign || request.operation == Operation::SignInsi) &&
+      request.expected_certificate != Base64({2})) {
     reply.success = false; ClearMaterial(&reply); reply.step = "identity"; reply.error = "Synthetic changed certificate."; return reply;
   }
-  reply.message = request.operation == Operation::Sign ? request.signed_info : "Synthetic diagnostic";
+  reply.message = request.operation == Operation::Test ? "Synthetic diagnostic" : request.signed_info;
   reply.algorithm = request.operation == Operation::Sign ? "RSA-SHA1 / PKCS#1 v1.5 (lot local)" : "RSA-SHA256 / PKCS#1 v1.5";
   reply.signature.assign(256, 42); reply.verified = true; reply.tampered_rejected = true;
   return reply;
